@@ -1,0 +1,117 @@
+# Sketto
+
+Capture and annotate screenshots, images, and PDFs on your Mac. Add arrows, labels, or numbered steps, then drag the result into another app.
+
+![Sketto adding numbered steps, arrows, and a rounded rectangle to a screenshot](Docs/Demo.gif)
+
+## Install
+
+The [Homebrew formula](https://github.com/hiroki23/homebrew-tap/blob/main/Formula/sketto.rb) builds Sketto on Apple silicon. You need macOS 14 or later and the Command Line Tools for Xcode or Xcode with Swift 6.
+
+```sh
+brew install hiroki23/tap/sketto
+sketto
+```
+
+Open a file with `sketto image.png`. Check the installed version with `sketto --version` and update with `brew upgrade hiroki23/tap/sketto`.
+
+To launch Sketto from Finder, create a link once. The link follows Homebrew upgrades.
+
+```sh
+mkdir -p ~/Applications
+ln -s "$(brew --prefix sketto)/libexec/Sketto.app" ~/Applications/Sketto.app
+```
+
+To uninstall, quit Sketto, run `brew uninstall hiroki23/tap/sketto`, and remove the Finder link if you created it.
+
+## Try it
+
+Choose **Help → Open Sample Document**. Drag a numbered step, move an arrow, or double-click the heading to edit it. The sample opens as a new document and requires no screen recording permission.
+
+Sketto uses the first supported language in your macOS language preferences. English and Japanese are available. English is the fallback. To choose a language for Sketto alone, use **System Settings → General → Language & Region → Applications**.
+
+## Capture and import
+
+While Sketto is running, the following shortcuts work from other apps.
+
+| Shortcut | Action |
+| --- | --- |
+| `⌃⌥W` | Capture the window under the pointer, including a floating image from another app. |
+| `⌃⌥V` | Open a copied image or PDF. This preserves the resolution provided by the source app. |
+| `⌃⌥S` | Drag to capture an area. Press Space to switch to window selection or Esc to cancel. |
+
+Window capture includes visible window controls. To capture just the image, copy it or select an area.
+
+- Use **Sketto → Settings** (`⌘,`) to change or disable shortcuts. You can also assign keys for the entire screen or the last selection. Red shortcuts are already in use.
+- The Capture dropdown and menu bar icon offer timed capture, menu capture, and camera input. Choosing **Capture Window Under Pointer** from a menu gives you two seconds to move the pointer.
+- Open files with `⌘O`, drag them onto the canvas, or use **Open With** in Finder. Apps that support macOS Services can send a selection to **Services → Edit in Sketto**.
+- Closing the last window keeps the menu bar icon available. Quit with `⌘Q`.
+
+## Annotate
+
+Click a tool on the left or press its letter while the canvas has focus. The Tools menu also accepts `⌥⌘` plus the letter. A small triangle indicates more options.
+
+| Keys | Tools | How to use them |
+| --- | --- | --- |
+| `A` | Arrow | Drag toward the tip. Hold ⌥ to reverse or ⇧ to snap to 45° increments. |
+| `T` | Text | Click to type, Return for a new line, ⌘Return to finish, Esc to cancel. |
+| `R` `U` `O` `L` | Rectangle, rounded rectangle, ellipse, line | Hold ⇧ to constrain proportions or angles. Use the top handle to rotate. |
+| `M` `I` | Pen, highlighter | Drag to draw. Hold ⇧ for a straight line. |
+| `S` `N` | Stamp, numbered stamp | Click to place a stamp, drag for a leader, or double-click to add a label. Numbering restarts on each page. |
+| `X` `B` | Pixelate, black out | Drag over an area. Tool size controls pixelation. |
+| `K` | Crop and resize | Drag a selection and press Return to crop. Use the top controls to resize. |
+| `V` | Select | Drag to select multiple annotations. Shift-click to add or remove an item. |
+
+- Click an existing annotation to move it. Hold ⌘ while dragging to draw over it.
+- Use the color and size buttons at the bottom left for appearance and stroke width. Press `⌥⌘1` through `⌥⌘5` to pick a size.
+- Nudge a selection with the arrow keys. Use `⌘D` to duplicate, Delete to remove, `⌘Z` to undo, and `⇧⌘Z` to redo.
+- Press `⌘0` to fit the window or `⌘1` for actual size. Pinch to zoom, hold Space to pan, or drag the triangles outside the canvas to add margins.
+- Use the Image menu to rotate or flip the page.
+
+## Save and share
+
+| Action | Result |
+| --- | --- |
+| `⇧⌘C` or the Copy Image button | Copy the current page with its annotations. |
+| `⌘C` and `⌘V` | Reuse selected annotations in Sketto. Other apps receive the rendered page. |
+| Drag the bottom tab | Send a file to Finder or an attachment field in the selected format. |
+| `⌘E` | Export PNG, JPG, TIFF, GIF, BMP, HEIC, PDF, or PDF with Summary. Availability depends on your Mac. |
+| `⌘S` or `⇧⌘S` | Save an editable `.skt` document or save a copy. |
+
+**For sensitive content, black out the area, export a flattened image, and inspect it before sharing.** Pixelation can leave visual clues. Editable `.skt` files can retain hidden content and the entire source PDF.
+
+For multipage PDFs, navigate between pages, filter annotated pages, or delete pages. Image exports include the current page. PDF exports can include all pages or only annotated pages. Annotated pages are flattened. The optional summary counts annotations by page and type.
+
+## Privacy and limits
+
+- Sketto works locally without an account or cloud sync. Screen capture and camera use require permission. You can open files or paste images without granting either.
+- Clipboard import happens on request. Services use a separate pasteboard. Temporary files for dragging and sharing are normally removed after 30 minutes or when Sketto quits.
+- Images are limited to 32,768 pixels per side and 80 million pixels in total. Sketto reads the first frame of animated images. Password-protected PDFs are unsupported.
+
+## Build and test
+
+Sketto uses Swift Package Manager and macOS frameworks including AppKit, Core Graphics, ScreenCaptureKit, and AVFoundation. There are no third-party dependencies.
+
+```sh
+make app
+open build/Sketto.app
+```
+
+The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a debug build.
+
+| Command | Purpose |
+| --- | --- |
+| `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
+| `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |
+| `make preview` | Generate the editable sample, editor screenshot, and animated demo in `.claude/tmp/preview/` using the editor’s own controls. |
+| `make check` | Run the tests, build the app, and verify its signature. |
+
+## Add a language
+
+Copy [en.lproj](Sources/Sketto/Resources/en.lproj) to a sibling folder named for the locale, such as `fr.lproj`. Translate the values in `Localizable.strings`, `InfoPlist.strings`, and `ServicesMenu.strings`. Keep keys and format arguments intact. Use positional arguments such as `%2$@` if the word order changes.
+
+Run `make preview PREVIEW_LANGUAGE=fr` and copy the generated `Shortcuts.skt` into the new folder. Run `make check` to compare translations and check the app bundle. The build discovers language folders automatically. The English README demo uses `make preview PREVIEW_LANGUAGE=en`.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,4 @@
+"Image or PDF" = "画像またはPDF";
+"NSCameraUsageDescription" = "カメラで撮影した写真をこのMacで編集するために使用します。";
+"NSScreenCaptureUsageDescription" = "選択した画面やウインドウの画像を、このMacで編集するために取り込みます。";
+"Sketto Document" = "Sketto書類";
