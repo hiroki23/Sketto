@@ -57,6 +57,33 @@ func colorAt(_ image: CGImage, _ x: Int, _ y: Int) throws -> Ink {
     #expect(throws: SkettoError.self) { try sheet.resize(to: CGSize(width: 100_000, height: 5000)) }
 }
 
+@Test func roundedCornersFollowTheShortSideInsteadOfStrokeWidth() {
+    var box = Mark(.rounded, Paint(), at: .zero, to: CGPoint(x: 200, y: 70))
+    for width in [1, 2, 4, 7, 12] {
+        box.style.width = CGFloat(width)
+        #expect(box.effectiveCornerRadius == 18)
+    }
+    box.style.width = 4
+    #expect(box.hit(CGPoint(x: 5, y: 5), tolerance: 0))
+    #expect(!box.hit(CGPoint(x: 2, y: 2), tolerance: 0))
+    box.end = CGPoint(x: 200, y: 35)
+    #expect(box.effectiveCornerRadius == 14)
+    box.end = CGPoint(x: -20, y: -90)
+    #expect(box.effectiveCornerRadius == 8)
+}
+
+@Test func olderRoundedRectanglesKeepTheirOriginalGeometry() throws {
+    var box = Mark(.rounded, Paint(), at: .zero, to: CGPoint(x: 120, y: 70))
+    box.style.width = 2
+    let data = try JSONEncoder().encode(box)
+    var original = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    original.removeValue(forKey: "cornerRadius")
+    let legacy = try JSONDecoder().decode(Mark.self, from: JSONSerialization.data(withJSONObject: original))
+    #expect(legacy.effectiveCornerRadius == 8)
+    #expect(legacy.hit(CGPoint(x: 2, y: 2), tolerance: 0))
+    #expect(try JSONDecoder().decode(Mark.self, from: JSONEncoder().encode(legacy)) == legacy)
+}
+
 @Test func pickingAndRotatedHandles() {
     var shape = Mark(.rectangle, Paint(), at: CGPoint(x: 10, y: 20), to: CGPoint(x: 110, y: 80))
     #expect(shape.hit(CGPoint(x: 10, y: 40), tolerance: 1))

@@ -58,9 +58,25 @@ final class ExportPanel: NSObject {
     }
 }
 
+private extension NSTextField {
+    // AppKit can display 1000 as "1,000" and read it back as 1 after focus.
+    var pixelCount: Int {
+        get {
+            let input = stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let digits = input.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? input
+            if let count = Int(digits) { return count }
+            // Accept pasted local grouping only if the entire value round-trips.
+            guard let count = try? Int(digits, format: .number, lenient: false),
+                  count.formatted() == digits else { return 0 }
+            return count
+        }
+        set { stringValue = String(newValue) }
+    }
+}
+
 @MainActor
 final class SizePanel: NSObject {
-    private let alert = NSAlert()
+    let alert = NSAlert()
     private let width = NSTextField()
     private let height = NSTextField()
     private let lockRatio = NSButton(checkboxWithTitle: String(localized: "Lock aspect ratio", bundle: .sketto), target: nil, action: nil)
@@ -69,7 +85,7 @@ final class SizePanel: NSObject {
     private let percent = label("100%", size: 12, color: .secondaryLabelColor, alignment: .right)
     private let original: CGSize
     private let newFile: Bool
-    private var targetSize: CGSize { CGSize(width: width.integerValue, height: height.integerValue) }
+    var targetSize: CGSize { CGSize(width: width.pixelCount, height: height.pixelCount) }
 
     init(size: CGSize, newFile: Bool = false) {
         original = size
@@ -86,9 +102,9 @@ final class SizePanel: NSObject {
         view.put(label(String(localized: "Height", bundle: .sketto)), 163, 5, 45, 24)
         view.put(height, 211, 2, 86, 26)
         view.put(label("px"), 302, 5, 25, 24)
-        width.integerValue = Int(size.width)
+        width.pixelCount = Int(size.width)
         width.setAccessibilityLabel(String(localized: "Width", bundle: .sketto))
-        height.integerValue = Int(size.height)
+        height.pixelCount = Int(size.height)
         height.setAccessibilityLabel(String(localized: "Height", bundle: .sketto))
         width.delegate = self
         height.delegate = self
@@ -108,31 +124,37 @@ final class SizePanel: NSObject {
 
     @objc private func slide() {
         let p = CGFloat(slider.integerValue) / 100
-        width.integerValue = Int(max(1, (original.width * p).rounded()))
-        height.integerValue = Int(max(1, (original.height * p).rounded()))
+        width.pixelCount = Int(max(1, (original.width * p).rounded()))
+        height.pixelCount = Int(max(1, (original.height * p).rounded()))
         validate()
     }
 
     private func validate() {
-        alert.buttons[0].isEnabled = targetSize.isUsable
-        let ratio = CGFloat(width.integerValue) * 100 / original.width
+        let size = targetSize
+        alert.buttons[0].isEnabled = size.isUsable
+        guard !newFile, size.isUsable else { return }
+        let ratio = size.width * 100 / original.width
         slider.doubleValue = ratio
         percent.stringValue = String(format: "%.0f%%", ratio)
     }
 
     func present(on window: NSWindow, action: @escaping (CGSize, Bool) -> Void) {
         alert.beginSheetModal(for: window) { [self] response in
-            if response == .alertFirstButtonReturn && targetSize.isUsable { action(targetSize, clear.state == .on) }
+            let size = targetSize
+            if response == .alertFirstButtonReturn && size.isUsable { action(size, clear.state == .on) }
         }
     }
 }
 extension SizePanel: NSTextFieldDelegate {
     func controlTextDidChange(_ obj: Notification) {
-        if !newFile && lockRatio.state == .on && abs(width.doubleValue) <= 100_000 && abs(height.doubleValue) <= 100_000 {
-            if obj.object as? NSTextField === width {
-                height.doubleValue = max(1, (width.doubleValue * original.height / original.width).rounded())
-            } else {
-                width.doubleValue = max(1, (height.doubleValue * original.width / original.height).rounded())
+        if !newFile, lockRatio.state == .on, let field = obj.object as? NSTextField {
+            let value = field.pixelCount
+            if (1...100_000).contains(value) {
+                if field === width {
+                    height.pixelCount = max(1, Int((CGFloat(value) * original.height / original.width).rounded()))
+                } else {
+                    width.pixelCount = max(1, Int((CGFloat(value) * original.width / original.height).rounded()))
+                }
             }
         }
         validate()

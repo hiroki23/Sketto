@@ -2,7 +2,13 @@ import AppKit
 
 struct Mark: Codable, Equatable, Identifiable {
     var id = UUID()
-    var tool: Tool
+    var tool: Tool {
+        didSet {
+            if tool != oldValue { cornerRadius = tool == .rounded ? Self.defaultCornerRadius : nil }
+        }
+    }
+    private static let defaultCornerRadius: CGFloat = 18
+    private var cornerRadius: CGFloat?
     var style: Paint
     var start: CGPoint
     var end: CGPoint
@@ -14,6 +20,7 @@ struct Mark: Codable, Equatable, Identifiable {
 
     init(_ tool: Tool, _ style: Paint, at start: CGPoint, to end: CGPoint? = nil) {
         self.tool = tool
+        cornerRadius = tool == .rounded ? Self.defaultCornerRadius : nil
         self.style = style
         self.start = start
         self.end = end ?? start
@@ -90,6 +97,13 @@ struct Mark: Codable, Equatable, Identifiable {
         return path
     }
 
+    var effectiveCornerRadius: CGFloat {
+        let shortSide = min(bounds.width, bounds.height)
+        if let cornerRadius { return min(cornerRadius, shortSide * 0.4) }
+        // Older .skt documents derived the radius from the stroke width.
+        return min(shortSide / 2, max(8, style.lineWidth * 2.4))
+    }
+
     var path: CGPath {
         let p = CGMutablePath()
         switch tool {
@@ -99,7 +113,7 @@ struct Mark: Codable, Equatable, Identifiable {
             p.addLine(to: end)
         case .rectangle, .mosaic, .redact: p.addRect(bounds)
         case .rounded:
-            let r = min(min(bounds.width, bounds.height) / 2, max(8, style.lineWidth * 2.4))
+            let r = effectiveCornerRadius
             p.addRoundedRect(in: bounds, cornerWidth: r, cornerHeight: r)
         case .ellipse: p.addEllipse(in: bounds)
         case .highlighter, .pen:
@@ -224,6 +238,7 @@ struct Mark: Codable, Equatable, Identifiable {
               rotation.isFinite, (!tool.isMask || rotation == 0), text.utf8.count <= 1_000_000, points.count <= 1_000_000,
               style.fontName.count < 512 else { return false }
         func ok(_ p: CGPoint) -> Bool { abs(p.x) <= 1_000_000 && abs(p.y) <= 1_000_000 }
+        if let cornerRadius, !(0...1_000_000).contains(cornerRadius) { return false }
         if let stepNumber, !(1...1_000_000).contains(stepNumber) { return false }
         return ok(start) && ok(end) && points.allSatisfy(ok)
     }

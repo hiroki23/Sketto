@@ -1,11 +1,15 @@
 import Foundation
 
-/// UI sizes are in image pixels. Existing .skt files store a common style width.
-struct ToolSizes {
-    static let text = ToolSizes([12, 16, 24, 32, 48], scale: 4.5, offset: 6)
-    static let highlighter = ToolSizes([6, 12, 18, 24, 36], scale: 3.3)
-    static let stamp = ToolSizes([20, 28, 40, 52, 72], scale: 5.2, offset: 16)
-    static let mosaic = ToolSizes([5, 9, 16, 28, 46], scale: 2.3)
+/// One shared level maps to tool-specific image pixels. Keep the width
+/// conversions stable so existing .skt annotations retain their saved geometry.
+struct ToolSizes: Equatable {
+    static let arrow = ToolSizes([4, 6, 9, 12, 16])
+    static let frame = ToolSizes([2, 3, 5, 8, 12])
+    static let stroke = ToolSizes([2, 4, 6, 10, 16])
+    static let text = ToolSizes([16, 24, 32, 48, 64], scale: 4.5, offset: 6)
+    static let highlighter = ToolSizes([6, 12, 20, 30, 48], scale: 3.3)
+    static let stamp = ToolSizes([24, 36, 48, 64, 84], scale: 5.2, offset: 16)
+    static let mosaic = ToolSizes([8, 12, 18, 28, 46], scale: 2.3)
 
     let pixels: [Int]
     let scale: CGFloat
@@ -37,7 +41,9 @@ extension Tool {
     var sizes: ToolSizes? {
         switch self {
         case .text: return .text
-        case .arrow, .rectangle, .rounded, .ellipse, .line, .pen: return ToolSizes([1, 2, 4, 7, 12])
+        case .arrow: return .arrow
+        case .rectangle, .rounded, .ellipse: return .frame
+        case .line, .pen: return .stroke
         case .highlighter: return .highlighter
         case .stamp: return .stamp
         case .mosaic: return .mosaic
