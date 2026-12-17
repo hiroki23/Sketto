@@ -4,6 +4,7 @@ import Carbon.HIToolbox
 enum ShortcutAction: UInt32, CaseIterable {
     case region = 1, pointer, clipboard, repeatRegion, display
     case pinArea, pinClipboard, togglePins
+    static let pinActions: [ShortcutAction] = [.pinArea, .pinClipboard, .togglePins]
     var name: String {
         switch self {
         case .region: return String(localized: "Capture Area", bundle: .sketto)
@@ -103,6 +104,7 @@ private let hotkeySignature: OSType = 0x534B5458
 
 @MainActor
 final class Hotkeys {
+    let actions: [ShortcutAction]
     var perform: ((ShortcutAction) -> Void)?
     private var refs = [ShortcutAction: EventHotKeyRef]()
     private var handler: EventHandlerRef?
@@ -116,8 +118,9 @@ final class Hotkeys {
         set { UserDefaults.standard.set(newValue, forKey: "disableShortcuts"); register() }
     }
 
-    init() {
-        for action in ShortcutAction.allCases {
+    init(actions: [ShortcutAction] = ShortcutAction.allCases) {
+        self.actions = actions
+        for action in actions {
             if let data = UserDefaults.standard.data(forKey: "shortcut.\(action.rawValue)") {
                 keys[action] = try? JSONDecoder().decode(Shortcut.self, from: data)
             } else { keys[action] = action.standard }
@@ -129,12 +132,13 @@ final class Hotkeys {
     func conflict(_ action: ShortcutAction) -> Bool { handler != nil && !disabled && keys[action] != nil && refs[action] == nil }
 
     func set(_ action: ShortcutAction, to key: Shortcut?) {
+        guard actions.contains(action) else { return }
         keys[action] = key
         UserDefaults.standard.set((try? JSONEncoder().encode(key)) ?? Data(), forKey: "shortcut.\(action.rawValue)")
         register()
     }
     func reset() {
-        for action in ShortcutAction.allCases {
+        for action in actions {
             UserDefaults.standard.removeObject(forKey: "shortcut.\(action.rawValue)")
             keys[action] = action.standard
         }
@@ -180,7 +184,7 @@ final class Hotkeys {
         suspend()
         suspended = false
         guard !disabled, handler != nil else { return }
-        for a in ShortcutAction.allCases {
+        for a in actions {
             guard let s = keys[a] else { continue }
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: hotkeySignature, id: a.rawValue)

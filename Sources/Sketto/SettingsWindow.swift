@@ -14,7 +14,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
 
     init(hotkeys: Hotkeys) {
         self.hotkeys = hotkeys
-        let shortcutsBottom = 81 + CGFloat(ShortcutAction.allCases.count * 36)
+        let shortcutsBottom = 81 + CGFloat(hotkeys.actions.count * 36)
         let frame = CGRect(x: 0, y: 0, width: 496, height: shortcutsBottom + 191)
         let w = NSWindow(contentRect: frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: w)
@@ -29,7 +29,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         enabled.target = self
         enabled.action = #selector(toggle)
         root.put(enabled, 25, 46, 451, 24)
-        for (i, a) in ShortcutAction.allCases.enumerated() {
+        for (i, a) in hotkeys.actions.enumerated() {
             let y = 81 + CGFloat(i * 36)
             root.put(label(a.name, size: 13), 29, y + 5, 270, 24)
             let button = ActionButton("", help: String(localized: "Change shortcut for \(a.name)", bundle: .sketto)) { [weak self] in self?.record(a) }

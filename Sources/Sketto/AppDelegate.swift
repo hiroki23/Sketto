@@ -4,7 +4,10 @@ import UniformTypeIdentifiers
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let captures = CaptureManager()
-    let hotkeys = Hotkeys()
+    private var previewPinShortcuts: Bool {
+        isPreview && Bundle.main.object(forInfoDictionaryKey: "SkettoPreviewPinShortcuts") as? Bool == true
+    }
+    lazy var hotkeys = Hotkeys(actions: previewPinShortcuts ? ShortcutAction.pinActions : ShortcutAction.allCases)
     lazy var pins = PinController(app: self)
     private var status: NSStatusItem?
     private var editors: [EditorWindow] = []
@@ -52,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .togglePins: self?.pins.toggleVisibility()
             }
         }
-        if !isPreview { hotkeys.start() }
+        if !isPreview || previewPinShortcuts { hotkeys.start() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

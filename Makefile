@@ -4,6 +4,7 @@ SWIFT_BUILD_FLAGS ?= -c $(CONFIG)
 IDENTITY ?= -
 PREVIEW_LANGUAGE ?= en
 PREVIEW_APP ?= build/SkettoPreview.app
+PREVIEW_PIN_SHORTCUTS ?= 0
 LOCALES := $(wildcard Sources/Sketto/Resources/*.lproj)
 
 .PHONY: all app dmg run test test-window preview check try-app
@@ -31,6 +32,9 @@ try-app:
 	plutil -remove NSServices $(PREVIEW_APP)/Contents/Info.plist
 	plutil -remove CFBundleDocumentTypes $(PREVIEW_APP)/Contents/Info.plist
 	plutil -remove UTExportedTypeDeclarations $(PREVIEW_APP)/Contents/Info.plist
+ifeq ($(PREVIEW_PIN_SHORTCUTS),1)
+	plutil -insert SkettoPreviewPinShortcuts -bool YES $(PREVIEW_APP)/Contents/Info.plist
+endif
 	codesign --force --sign - $(PREVIEW_APP)
 	codesign --verify --strict $(PREVIEW_APP)
 	open -n $(PREVIEW_APP)

@@ -136,6 +136,16 @@ import Testing
     #expect(ShortcutAction.pinClipboard.standard?.label == "⌃⌥P")
 }
 
+@Test @MainActor func pinPreviewLeavesEditorShortcutsAlone() {
+    let pins = Hotkeys(actions: ShortcutAction.pinActions)
+    #expect(pins.actions == [.pinArea, .pinClipboard, .togglePins])
+    #expect(pins.actions.compactMap(\.standard).map(\.label) == ["⌃⌥F", "⌃⌥P"])
+    for action in [ShortcutAction.region, .pointer, .clipboard, .repeatRegion, .display] {
+        #expect(pins.shortcut(action) == nil)
+    }
+    #expect(Hotkeys().actions == ShortcutAction.allCases)
+}
+
 @Test @MainActor func toolKeysDoNotAffectDrawingHistory() throws {
     let editor = try Editor(Document(sampleSheet()))
     let canvas = CanvasView(editor: editor)

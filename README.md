@@ -139,6 +139,7 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 | Command | Purpose |
 | --- | --- |
 | `make try-app` | Open the editable sample in Sketto Preview with separate preferences. The preview leaves global shortcuts, Services, and file associations to the installed app. Quit the preview before rebuilding. |
+| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Enable only the preview’s global pin shortcuts. Use ⌃⌥F to capture and pin or ⌃⌥P to pin a copied image. Quit the preview to release the keys. |
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |
