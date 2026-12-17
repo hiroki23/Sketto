@@ -71,13 +71,13 @@ Window capture includes visible window controls. To capture just the image, copy
 
 ## Annotate
 
-Click a tool on the left or press its letter while the canvas has focus. The Tools menu also accepts `⌥⌘` plus the letter. The size under each icon shows its current setting in pixels. Click the icon to pick a variant and a size. Pin the palette to keep it open while drawing.
+Click a tool on the left or press its letter while the canvas has focus. The Tools menu also accepts `⌥⌘` plus the letter. A small triangle opens more options. Pin a tool palette to keep it open while drawing.
 
 | Keys | Tools | How to use them |
 | --- | --- | --- |
-| `A` | Arrow | Drag toward the tip. Hold ⌥ to reverse or ⇧ to snap to 45° increments. |
+| `A` `L` | Arrow, line | Choose a single or double arrow or a straight line. Drag toward the tip. Hold ⌥ to reverse or ⇧ to snap to 45° increments. |
 | `T` | Text | Click to type, Return for a new line, ⌘Return to finish, Esc to cancel. |
-| `R` `U` `O` `L` | Rectangle, rounded rectangle, ellipse, line | Hold ⇧ to constrain proportions or angles. Use the top handle to rotate. |
+| `R` `U` `O` | Rectangle, rounded rectangle, ellipse | Hold ⇧ to constrain proportions or angles. Use the top handle to rotate. |
 | `M` `I` | Pen, highlighter | Drag to draw. Hold ⇧ for a straight line. |
 | `S` `N` | Stamp, numbered stamp | Click to place a stamp, drag for a leader, or double-click to add a label. Numbering restarts on each page. |
 | `X` `B` | Pixelate, black out | Drag over an area. Tool size controls pixelation. |
@@ -85,8 +85,9 @@ Click a tool on the left or press its letter while the canvas has focus. The Too
 | `V` | Select | Drag to select multiple annotations. Shift-click to add or remove an item. |
 
 - Click an existing annotation to move it. Hold ⌘ while dragging to draw over it.
-- Each tool remembers its own size across launches. Pen widths are 1, 2, 4, 7, and 12 px. The highlighter and each shape keep separate settings. Press `⌥⌘1` through `⌥⌘5` to resize the selection or set the current tool size.
-- Choose a white outline or plain text in the text palette. Arrows, shapes, text, the pen, and the highlighter share one color. Change it with the bottom-left color button, which also opens fill, outline, and font options.
+- The two buttons at the bottom left set the color and size for new annotations. Each tool uses the same size level, from smallest to largest. Press ⌥⌘1 through ⌥⌘5 to choose a level.
+- Select an annotation and click the ellipsis near its lower-right corner, or right-click or Control-click the annotation. Use the menu to change its type, size, or color, duplicate it, or delete it. These edits leave your drawing defaults unchanged.
+- Choose a white outline or plain text in the text palette. Open the color palette and click the ellipsis for more colors and style options.
 - Nudge a selection with the arrow keys. Use `⌘D` to duplicate, Delete to remove, `⌘Z` to undo, and `⇧⌘Z` to redo.
 - Press `⌘0` to fit the window or `⌘1` for actual size. Pinch to zoom, hold Space to pan, or drag the triangles outside the canvas to add margins.
 - Use the Image menu to rotate or flip the page.
@@ -124,6 +125,7 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 
 | Command | Purpose |
 | --- | --- |
+| `make try-app` | Open the editable sample in Sketto Preview with separate preferences. The preview leaves global shortcuts, Services, and file associations to the installed app. Quit the preview before rebuilding. |
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |
