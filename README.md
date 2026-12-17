@@ -16,23 +16,35 @@ The download is ad hoc signed and has no Apple notarization. macOS may block the
 
 ### Homebrew
 
-The [Homebrew formula](https://github.com/hiroki23/homebrew-tap/blob/main/Formula/sketto.rb) builds Sketto on Apple silicon. You need macOS 14 or later and the Command Line Tools for Xcode or Xcode with Swift 6.
+On Apple silicon with macOS 14 or later, the [Homebrew cask](https://github.com/hiroki23/homebrew-tap/blob/main/Casks/sketto-app.rb) installs the same download in `/Applications` by default. The first-launch guidance above also applies to the cask.
 
 ```sh
-brew install hiroki23/tap/sketto
-sketto
+brew install --cask hiroki23/tap/sketto-app
 ```
 
-Open a file with `sketto image.png`. Check the installed version with `sketto --version` and update with `brew upgrade hiroki23/tap/sketto`.
+Open **Sketto** in Finder or run `sketto`. Open a file with `sketto image.png` and check the version with `sketto --version`.
 
-To launch Sketto from Finder, create a link once. The link follows Homebrew upgrades.
+Quit Sketto before updating with `brew upgrade --cask hiroki23/tap/sketto-app` or removing it with `brew uninstall --cask hiroki23/tap/sketto-app`.
+
+### Build from source with Homebrew
+
+If you already use the [formula](https://github.com/hiroki23/homebrew-tap/blob/main/Formula/sketto.rb), you can keep using it. Choose one Homebrew method at a time because both install the `sketto` command. The formula requires Apple silicon, macOS 14 or later, and Xcode or Command Line Tools with Swift 6.
 
 ```sh
-mkdir -p ~/Applications
-ln -s "$(brew --prefix sketto)/libexec/Sketto.app" ~/Applications/Sketto.app
+brew install --formula hiroki23/tap/sketto
 ```
 
-To uninstall, quit Sketto, run `brew uninstall hiroki23/tap/sketto`, and remove the Finder link if you created it.
+For a Finder shortcut that follows formula upgrades, run this once. If you already created a link in `~/Applications`, move that link to `/Applications` instead. Leave any existing app at the destination in place.
+
+```sh
+if [ ! -e /Applications/Sketto.app ] && [ ! -L /Applications/Sketto.app ]; then
+  ln -s "$(brew --prefix sketto)/libexec/Sketto.app" /Applications/Sketto.app
+fi
+```
+
+Quit Sketto and update with `brew upgrade --formula hiroki23/tap/sketto`. Once you have verified the new version with `sketto --version` and opened the app, run `brew cleanup hiroki23/tap/sketto` to remove any remaining old versions.
+
+To uninstall or switch to the cask, quit Sketto, remove the shortcut you created, and run `brew uninstall --formula hiroki23/tap/sketto`.
 
 ## Try it
 
