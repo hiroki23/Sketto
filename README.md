@@ -6,6 +6,16 @@ Capture and annotate screenshots, images, and PDFs on your Mac. Add arrows, labe
 
 ## Install
 
+### Download for Apple silicon
+
+1. Download the `arm64.dmg` file from the [latest release](https://github.com/hiroki23/Sketto/releases/latest). It requires macOS 14 or later.
+2. Open the disk image and drag **Sketto** to **Applications**. Eject the disk image.
+3. Open Sketto from Applications. To update, quit Sketto and replace the app with the new copy.
+
+The download is ad hoc signed and has no Apple notarization. macOS may block the first launch. Check the source and compare the file’s SHA-256 with the release checksum. If you trust the download, see [Apple’s instructions for opening apps safely](https://support.apple.com/en-us/102445). On managed Macs, local policy may prevent installation.
+
+### Homebrew
+
 The [Homebrew formula](https://github.com/hiroki23/homebrew-tap/blob/main/Formula/sketto.rb) builds Sketto on Apple silicon. You need macOS 14 or later and the Command Line Tools for Xcode or Xcode with Swift 6.
 
 ```sh
@@ -101,6 +111,7 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 
 | Command | Purpose |
 | --- | --- |
+| `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |
 | `make preview` | Generate the editable sample, editor screenshot, and animated demo in `.claude/tmp/preview/` using the editor’s own controls. |

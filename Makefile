@@ -5,7 +5,7 @@ IDENTITY ?= -
 PREVIEW_LANGUAGE ?= en
 LOCALES := $(wildcard Sources/Sketto/Resources/*.lproj)
 
-.PHONY: all app run test test-window preview check
+.PHONY: all app dmg run test test-window preview check
 all: app
 
 app: build/AppIcon.icns
@@ -20,6 +20,9 @@ app: build/AppIcon.icns
 	plutil -lint $(APP)/Contents/Info.plist
 	codesign --force --sign "$(IDENTITY)" $(APP)
 	codesign --verify --strict $(APP)
+
+dmg: app
+	sh Scripts/BuildDMG.sh
 
 build/AppIcon.icns: Scripts/Icon.swift
 	mkdir -p .claude/tmp/AppIcon.iconset build
