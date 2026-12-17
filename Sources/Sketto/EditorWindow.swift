@@ -32,7 +32,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         let window = NSWindow(contentRect: workspace.frame, styleMask: [.titled, .resizable, .closable, .miniaturizable],
                               backing: .buffered, defer: false)
         super.init(window: window)
-        window.title = title
+        window.title = app.isPreview ? "Sketto Preview — " + title : title
         window.contentMinSize = CGSize(width: 665, height: 525)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
@@ -268,7 +268,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             project = url
             title = url.deletingPathExtension().lastPathComponent
-            window?.title = title
+            window?.title = app.isPreview ? "Sketto Preview — " + title : title
             window?.representedURL = url
             editor.timeline.markSaved()
             workspace.isNew = false

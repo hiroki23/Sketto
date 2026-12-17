@@ -3,9 +3,10 @@ CONFIG ?= release
 SWIFT_BUILD_FLAGS ?= -c $(CONFIG)
 IDENTITY ?= -
 PREVIEW_LANGUAGE ?= en
+PREVIEW_APP ?= build/SkettoPreview.app
 LOCALES := $(wildcard Sources/Sketto/Resources/*.lproj)
 
-.PHONY: all app dmg run test test-window preview check
+.PHONY: all app dmg run test test-window preview check try-app
 all: app
 
 app: build/AppIcon.icns
@@ -20,6 +21,19 @@ app: build/AppIcon.icns
 	plutil -lint $(APP)/Contents/Info.plist
 	codesign --force --sign "$(IDENTITY)" $(APP)
 	codesign --verify --strict $(APP)
+
+# Keep local acceptance builds independent of the installed editor.
+try-app:
+	$(MAKE) app APP=$(PREVIEW_APP)
+	plutil -replace CFBundleIdentifier -string io.github.hiroki23.Sketto.preview $(PREVIEW_APP)/Contents/Info.plist
+	plutil -replace CFBundleName -string "Sketto Preview" $(PREVIEW_APP)/Contents/Info.plist
+	plutil -replace CFBundleDisplayName -string "Sketto Preview" $(PREVIEW_APP)/Contents/Info.plist
+	plutil -remove NSServices $(PREVIEW_APP)/Contents/Info.plist
+	plutil -remove CFBundleDocumentTypes $(PREVIEW_APP)/Contents/Info.plist
+	plutil -remove UTExportedTypeDeclarations $(PREVIEW_APP)/Contents/Info.plist
+	codesign --force --sign - $(PREVIEW_APP)
+	codesign --verify --strict $(PREVIEW_APP)
+	open -n $(PREVIEW_APP)
 
 dmg: app
 	sh Scripts/BuildDMG.sh
