@@ -107,16 +107,6 @@ enum Stamp: String, CaseIterable, Codable {
         case .step: return String(localized: "Step", bundle: .sketto)
         }
     }
-    var glyph: String {
-        switch self {
-        case .approved: return "✓"
-        case .rejected: return "×"
-        case .question: return "?"
-        case .attention: return "!"
-        case .perfect: return "★"
-        case .step: return "1"
-        }
-    }
     var color: Ink {
         switch self {
         case .approved: return Ink(0x22B477)
@@ -148,15 +138,14 @@ struct Ink: Codable, Equatable {
 }
 
 struct Paint: Codable, Equatable {
-    static let widths: [CGFloat] = [2, 4, 7, 12, 20]
     var ink = Ink.palette[0]
-    var width: CGFloat = widths[2]
+    var width: CGFloat = 7
     var outline = true
     var fill = false
     var fontName = ""
     var stamp = Stamp.approved
     var lineWidth: CGFloat { max(0.5, width) }
-    var fontSize: CGFloat { max(4, width * 4.5 + 6) }
+    var fontSize: CGFloat { max(4, ToolSizes.text.size(for: width)) }
     var font: NSFont {
         if !fontName.isEmpty, let font = NSFont(name: fontName, size: fontSize) { return font }
         return .systemFont(ofSize: fontSize, weight: .bold)

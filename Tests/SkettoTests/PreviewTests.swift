@@ -97,6 +97,16 @@ private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
     let image = try snapshot(of: workspace)
     try Files.encode(image).write(to: directory.appendingPathComponent("Editor.png"), options: .atomic)
     try exportDemo(workspace, to: directory.appendingPathComponent("Demo.gif"))
+    for tool in [Tool.text, .rectangle, .pen, .stamp, .mosaic] {
+        workspace.tools.choose(tool)
+        let palette = try #require(workspace.subviews.last as? ToolPalette)
+        workspace.layoutSubtreeIfNeeded()
+        let shot = try snapshot(of: workspace)
+        let name = tool.rawValue + ".png"
+        try Files.encode(shot).write(to: directory.appendingPathComponent(name), options: .atomic)
+        let swatch = try snapshot(of: palette)
+        try Files.encode(swatch).write(to: directory.appendingPathComponent("palette-" + name))
+    }
 }
 
 // Replay the sample in the real editor. The canvas draws each in-progress

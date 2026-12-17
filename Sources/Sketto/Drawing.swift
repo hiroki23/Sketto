@@ -86,7 +86,7 @@ enum Drawing {
     static func mosaic(_ m: Mark, over image: CGImage, in ctx: CGContext) throws {
         let area = m.bounds.integral.intersection(image.pixelSize.rect)
         guard !area.isEmpty else { return }
-        let block = max(5, (m.style.lineWidth * 2.3).rounded())
+        let block = max(5, ToolSizes.mosaic.size(for: m.style.lineWidth).rounded())
         let size = CGSize(width: max(1, floor(area.width / block)), height: max(1, floor(area.height / block)))
         guard let crop = image.cropping(to: area) else { throw SkettoError.encoding }
         let sample = try bitmap(size) { g in
@@ -133,7 +133,7 @@ enum Drawing {
             case .arrow, .rectangle, .ellipse, .rounded, .line, .pen:
                 let path = m.path
                 let filled = m.tool == .arrow || m.tool.isBox && style.fill
-                let rim = max(1, min(style.lineWidth * 0.23, 4))
+                let rim = max(m.tool == .pen ? 0.5 : 1, min(style.lineWidth * 0.23, 4))
                 let body = filled ? path : path.copy(strokingWithWidth: m.stroke, lineCap: .round,
                                                      lineJoin: .round, miterLimit: 4)
                 if style.outline {
@@ -205,12 +205,28 @@ enum Drawing {
             (s as NSString).draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2),
                                  withAttributes: attrs)
         }
-        if let number = m.stepNumber, m.isStep {
-            let string = String(number)
+        func glyph(_ value: String) {
+            centered(value, font: .systemFont(ofSize: 1.44 * r, weight: .heavy), at: c)
+        }
+        switch m.style.stamp {
+        case .approved: glyph("✓")
+        case .rejected:
+            let d = r * 0.36
+            g.setStrokeColor(NSColor.white.cgColor)
+            g.setLineCap(.round)
+            g.setLineWidth(r * 0.26)
+            for offset in [CGPoint(x: d, y: d), CGPoint(x: d, y: -d)] {
+                g.move(to: c - offset)
+                g.addLine(to: c + offset)
+            }
+            g.strokePath()
+        case .question: glyph("?")
+        case .attention: glyph("!")
+        case .perfect: glyph("★")
+        case .step:
+            let string = String(m.stepNumber ?? 1)
             let size = r * min(1.18, 2.24 / CGFloat(string.count))
             centered(string, font: .monospacedDigitSystemFont(ofSize: size, weight: .bold), at: c)
-        } else {
-            centered(m.style.stamp.glyph, font: .systemFont(ofSize: 1.44 * r, weight: .heavy), at: c)
         }
         if !m.text.isEmpty {
             let direction: CGFloat = m.labelRect.midX < c.x ? -1 : 1

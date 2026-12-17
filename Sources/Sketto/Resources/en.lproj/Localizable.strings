@@ -16,6 +16,7 @@
 "Attention" = "Attention";
 "Black" = "Black";
 "Black Out" = "Black Out";
+"Block size" = "Block size";
 "Blue" = "Blue";
 "Bring All to Front" = "Bring All to Front";
 "Bring to Front" = "Bring to Front";
@@ -29,6 +30,7 @@
 "Capture Menu" = "Capture Menu";
 "Capture Window Under Pointer" = "Capture Window Under Pointer";
 "Capture an area first." = "Capture an area first.";
+"Change Size" = "Change Size";
 "Change Style" = "Change Style";
 "Change shortcut for %@" = "Change shortcut for %@";
 "Change zoom" = "Change zoom";
@@ -102,7 +104,6 @@
 "Flip Horizontal" = "Flip Horizontal";
 "Flip Vertical" = "Flip Vertical";
 "Font" = "Font";
-"Font…" = "Font…";
 "Format" = "Format";
 "Gray" = "Gray";
 "Green" = "Green";
@@ -120,6 +121,7 @@
 "Largest" = "Largest";
 "Light Blue" = "Light Blue";
 "Line" = "Line";
+"Line width" = "Line width";
 "Lock aspect ratio" = "Lock aspect ratio";
 "Medium" = "Medium";
 "Minimize" = "Minimize";
@@ -160,7 +162,6 @@
 "Pasted Image" = "Pasted Image";
 "Pen" = "Pen";
 "Perfect" = "Perfect";
-"Pick a size or press ⌥⌘1–5" = "Pick a size or press ⌥⌘1–5";
 "Pick an action" = "Pick an action";
 "Pin tool options" = "Pin tool options";
 "Pink" = "Pink";
@@ -211,7 +212,6 @@
 "Shortcuts in red are in use. Choose another key combination." = "Shortcuts in red are in use. Choose another key combination.";
 "Show All" = "Show All";
 "Show Sketto" = "Show Sketto";
-"Size %lld  ⌥⌘%lld" = "Size %lld  ⌥⌘%lld";
 "Sketto Document (Editable)" = "Sketto Document (Editable)";
 "Sketto Help" = "Sketto Help";
 "Sketto Settings" = "Sketto Settings";
@@ -223,11 +223,13 @@
 "Small" = "Small";
 "Smallest" = "Smallest";
 "Stamp" = "Stamp";
+"Stamp diameter" = "Stamp diameter";
 "Stamp label" = "Stamp label";
 "Step" = "Step";
 "System Bold" = "System Bold";
 "Take Photo" = "Take Photo";
 "Text" = "Text";
+"Text size" = "Text size";
 "The display used for this capture is unavailable." = "The display used for this capture is unavailable.";
 "The display you used last time is disconnected." = "The display you used last time is disconnected.";
 "The original image or PDF remains in this file, including anything you covered or pixelated. Use Export to create a copy for sharing." = "The original image or PDF remains in this file, including anything you covered or pixelated. Use Export to create a copy for sharing.";
@@ -239,7 +241,6 @@
 "Timed Capture" = "Timed Capture";
 "Timer delay" = "Timer delay";
 "Tool Size" = "Tool Size";
-"Tool Size  ⌥⌘1–5" = "Tool Size  ⌥⌘1–5";
 "Tools" = "Tools";
 "Transparent background" = "Transparent background";
 "Undo" = "Undo";

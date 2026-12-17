@@ -82,6 +82,8 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         pages.filter.action = #selector(filterPages)
     }
 
+    func windowDidBecomeKey(_ notification: Notification) { workspace.tools.refresh() }
+
     func changed() {
         window?.isDocumentEdited = editor.timeline.dirty
         workspace.refresh()
@@ -130,7 +132,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
 
     func pasteText(_ string: String) {
         prepare()
-        var m = Mark(.text, editor.style, at: .zero)
+        var m = Mark(.text, editor.styleForNewMark(.text), at: .zero)
         m.text = string
         m.move(by: editor.page.size.rect.center - m.bounds.center)
         editor.edit(String(localized: "Paste Text", bundle: .sketto)) { $0.page.marks.append(m) }

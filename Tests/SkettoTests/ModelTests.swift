@@ -92,6 +92,27 @@ func colorAt(_ image: CGImage, _ x: Int, _ y: Int) throws -> Ink {
     #expect(stack.dirty)
 }
 
+@Test(arguments: ToolSizes.stamp.pixels.indices)
+func rejectedStampCentersBothDiagonals(index: Int) throws {
+    var page = try Sheet.blank(size: CGSize(width: 144, height: 144))
+    var paint = Paint()
+    paint.stamp = .rejected
+    paint.width = ToolSizes.stamp.width(at: index)
+    let stamp = Mark(.stamp, paint, at: page.size.rect.center)
+    page.marks = [stamp]
+    let image = try page.rendered()
+    let white = Ink(0xFFFFFF)
+    let arm = Int(stamp.stampRadius * 0.35)
+    for x in [71 - arm, 72 + arm] {
+        for y in [71 - arm, 72 + arm] {
+            #expect(try colorAt(image, x, y) == white)
+        }
+        #expect(try colorAt(image, x, 72) == Stamp.rejected.color)
+        #expect(try colorAt(image, 72, x) == Stamp.rejected.color)
+    }
+    #expect(try colorAt(image, 72, 72) == white)
+}
+
 @Test func stampJoinsAreSolid() throws {
     var page = try Sheet.blank(size: CGSize(width: 240, height: 144))
     var stamp = Mark(.stamp, Paint(), at: CGPoint(x: 88, y: 72), to: CGPoint(x: 88, y: 4))

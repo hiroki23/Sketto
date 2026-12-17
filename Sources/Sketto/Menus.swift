@@ -111,9 +111,9 @@ extension AppDelegate {
             String(localized: "Medium", bundle: .sketto),
             String(localized: "Large", bundle: .sketto),
             String(localized: "Largest", bundle: .sketto)].enumerated() {
-            thickness.edit(name, String(i + 1), option) { window in
+            thickness.edit(name, String(i + 1), option, when: { $0.editor.canSetSize }) { window in
                 window.canvas.endTyping()
-                window.editor.setStyle { $0.width = Paint.widths[i] }
+                window.editor.setSize(i)
             }
         }
         tools.edit(String(localized: "Color and Style…", bundle: .sketto)) { $0.workspace.tools.showPalette() }

@@ -11,9 +11,9 @@ private final class CanvasFixture {
     let window: NSWindow
     var canvas: CanvasView { space.canvas }
 
-    init() throws {
+    init(defaults: UserDefaults = .standard) throws {
         _ = NSApplication.shared
-        editor = Editor(Document(try Sheet.blank()))
+        editor = Editor(Document(try Sheet.blank()), defaults: defaults)
         space = Workspace(editor: editor, isNew: true)
         window = NSWindow(contentRect: space.frame, styleMask: .titled, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -106,6 +106,92 @@ private final class CanvasFixture {
     #expect(f.editor.marks == [edited])
     f.editor.restore(undo: true)
     #expect(f.editor.marks == [original])
+}
+
+@Test @MainActor func sizesAreLocalToEachToolAndSurviveRelaunch() throws {
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    var legacy = Paint()
+    legacy.width = 20
+    legacy.ink = Ink(0x0055AA)
+    defaults.set(try JSONEncoder().encode(legacy), forKey: "paint")
+    let doc = Document(try Sheet.blank())
+    let editor = Editor(doc, defaults: defaults)
+    #expect(editor.start(.zero).stroke == 7)
+    #expect(editor.start(.zero).style.ink == legacy.ink)
+    let levels: [(Tool, Int, Int)] = [
+        (.pen, 0, 1), (.highlighter, 3, 24), (.arrow, 3, 12), (.rectangle, 1, 2),
+        (.rounded, 4, 12), (.ellipse, 3, 7), (.line, 0, 1), (.text, 3, 32),
+        (.stamp, 2, 40), (.mosaic, 1, 9)
+    ]
+    for (tool, level, _) in levels {
+        editor.select(tool)
+        editor.setSize(level)
+    }
+    editor.select(.text)
+    editor.setTextOutline(false)
+    #expect(!editor.timeline.dirty)
+    let next = Editor(doc, defaults: defaults)
+    for (tool, _, px) in levels {
+        next.select(tool)
+        let mark = next.start(.zero)
+        let size: CGFloat
+        switch tool {
+        case .stamp: size = 2 * mark.stampRadius
+        case .text:
+            #expect(!mark.style.outline)
+            size = mark.style.font.pointSize
+        case .mosaic: size = ToolSizes.mosaic.size(for: mark.style.width)
+        default: size = mark.stroke
+        }
+        #expect(abs(size - CGFloat(px)) < 0.001)
+    }
+    for tool in [Tool.crop, .redact, .select] {
+        next.select(tool)
+        #expect(!next.canSetSize)
+    }
+}
+
+@Test @MainActor func paletteKeepsSubtoolsAndFirstStroke() throws {
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let f = try CanvasFixture(defaults: defaults)
+    defer { f.window.close() }
+    let tools = f.space.tools
+    func palette() throws -> ToolPalette { try #require(f.space.subviews.last as? ToolPalette) }
+    tools.choose(.text)
+    let text = try palette()
+    text.variants[1].performClick(nil)
+    text.levels[3].performClick(nil)
+    #expect(!f.editor.style.outline && f.editor.style.fontSize == 32)
+    tools.choose(.rectangle)
+    let shapes = try palette()
+    #expect(shapes.variants.count == 4)
+    shapes.variants[2].performClick(nil)
+    shapes.levels[3].performClick(nil)
+    #expect(f.editor.tool == .ellipse && f.editor.style.lineWidth == 7)
+    shapes.variants[0].performClick(nil)
+    #expect(f.editor.tool == .rectangle && f.editor.style.lineWidth == 4)
+    tools.choose(.pen)
+    let pens = try palette()
+    #expect(pens.variants.count == 2)
+    pens.variants[1].performClick(nil)
+    pens.levels[3].performClick(nil)
+    #expect(abs(f.editor.start(.zero).stroke - 24) < 0.001)
+    pens.variants[0].performClick(nil)
+    pens.levels[0].performClick(nil)
+    #expect(pens.superview != nil && !f.editor.timeline.dirty)
+    try f.drag(CGPoint(x: 410, y: 100), CGPoint(x: 740, y: 102), flags: .shift)
+    let mark = try #require(f.editor.single)
+    #expect(pens.superview == nil)
+    #expect(mark.tool == .pen && mark.points.count == 2 && mark.stroke == 1)
+    tools.choose(.pen)
+    try palette().levels[2].performClick(nil)
+    #expect(f.editor.single?.stroke == 4)
+    f.editor.restore(undo: true)
+    #expect(f.editor.marks == [mark])
 }
 
 @Test @MainActor func cancelMoveAndCropAtManualZoom() throws {

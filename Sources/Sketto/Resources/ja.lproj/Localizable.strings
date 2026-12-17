@@ -16,6 +16,7 @@
 "Attention" = "注意";
 "Black" = "黒";
 "Black Out" = "黒塗り";
+"Block size" = "ブロックの大きさ";
 "Blue" = "青";
 "Bring All to Front" = "すべてを手前に移動";
 "Bring to Front" = "最前面に移動";
@@ -29,6 +30,7 @@
 "Capture Menu" = "メニューを撮影";
 "Capture Window Under Pointer" = "ポインタ下のウインドウを編集";
 "Capture an area first." = "先に範囲を選んで撮影してください。";
+"Change Size" = "サイズの変更";
 "Change Style" = "スタイルの変更";
 "Change shortcut for %@" = "%@のショートカットを変更";
 "Change zoom" = "表示倍率を変更";
@@ -102,7 +104,6 @@
 "Flip Horizontal" = "左右反転";
 "Flip Vertical" = "上下反転";
 "Font" = "フォント";
-"Font…" = "フォント…";
 "Format" = "フォーマット";
 "Gray" = "グレー";
 "Green" = "緑";
@@ -120,6 +121,7 @@
 "Largest" = "最大";
 "Light Blue" = "水色";
 "Line" = "線";
+"Line width" = "線の太さ";
 "Lock aspect ratio" = "縦横比を固定";
 "Medium" = "中";
 "Minimize" = "しまう";
@@ -160,7 +162,6 @@
 "Pasted Image" = "ペーストした画像";
 "Pen" = "ペン";
 "Perfect" = "完璧";
-"Pick a size or press ⌥⌘1–5" = "サイズは丸印または ⌥⌘1〜5";
 "Pick an action" = "項目を選ぶ";
 "Pin tool options" = "サブツールを固定";
 "Pink" = "ピンク";
@@ -211,7 +212,6 @@
 "Shortcuts in red are in use. Choose another key combination." = "赤色のキーは使用中です。別の組み合わせを指定してください。";
 "Show All" = "すべてを表示";
 "Show Sketto" = "Skettoを表示";
-"Size %lld  ⌥⌘%lld" = "サイズ %lld　⌥⌘%lld";
 "Sketto Document (Editable)" = "Sketto 書類（再編集用）";
 "Sketto Help" = "Skettoの使い方";
 "Sketto Settings" = "Sketto 設定";
@@ -223,11 +223,13 @@
 "Small" = "小";
 "Smallest" = "最小";
 "Stamp" = "スタンプ";
+"Stamp diameter" = "スタンプの直径";
 "Stamp label" = "スタンプのラベル";
 "Step" = "連番";
 "System Bold" = "システム（太字）";
 "Take Photo" = "カメラで撮影";
 "Text" = "テキスト";
+"Text size" = "文字サイズ";
 "The display used for this capture is unavailable." = "撮影したディスプレイが見つかりません。";
 "The display you used last time is disconnected." = "前回のディスプレイが接続されていません。";
 "The original image or PDF remains in this file, including anything you covered or pixelated. Use Export to create a copy for sharing." = "再編集できるように元画像やPDF、黒塗りやモザイクの下の内容も保存します。共有には「書き出し」をお使いください。";
@@ -238,8 +240,7 @@
 "This camera can’t take still photos." = "このカメラは静止画を撮影できません。";
 "Timed Capture" = "タイマー撮影";
 "Timer delay" = "タイマーの待ち時間";
-"Tool Size" = "ツールサイズ";
-"Tool Size  ⌥⌘1–5" = "ツールサイズ　⌥⌘1〜5";
+"Tool Size" = "選択中のツールのサイズ";
 "Tools" = "ツール";
 "Transparent background" = "背景を透明にする";
 "Undo" = "取り消す";

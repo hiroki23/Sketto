@@ -59,7 +59,7 @@ Window capture includes visible window controls. To capture just the image, copy
 
 ## Annotate
 
-Click a tool on the left or press its letter while the canvas has focus. The Tools menu also accepts `⌥⌘` plus the letter. A small triangle indicates more options.
+Click a tool on the left or press its letter while the canvas has focus. The Tools menu also accepts `⌥⌘` plus the letter. The size under each icon shows its current setting in pixels. Click the icon to pick a variant and a size. Pin the palette to keep it open while drawing.
 
 | Keys | Tools | How to use them |
 | --- | --- | --- |
@@ -73,7 +73,8 @@ Click a tool on the left or press its letter while the canvas has focus. The Too
 | `V` | Select | Drag to select multiple annotations. Shift-click to add or remove an item. |
 
 - Click an existing annotation to move it. Hold ⌘ while dragging to draw over it.
-- Use the color and size buttons at the bottom left for appearance and stroke width. Press `⌥⌘1` through `⌥⌘5` to pick a size.
+- Each tool remembers its own size across launches. Pen widths are 1, 2, 4, 7, and 12 px. The highlighter and each shape keep separate settings. Press `⌥⌘1` through `⌥⌘5` to resize the selection or set the current tool size.
+- Choose a white outline or plain text in the text palette. The bottom-left color button opens color, fill, outline, and font options.
 - Nudge a selection with the arrow keys. Use `⌘D` to duplicate, Delete to remove, `⌘Z` to undo, and `⇧⌘Z` to redo.
 - Press `⌘0` to fit the window or `⌘1` for actual size. Pinch to zoom, hold Space to pan, or drag the triangles outside the canvas to add margins.
 - Use the Image menu to rotate or flip the page.
