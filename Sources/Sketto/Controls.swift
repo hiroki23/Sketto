@@ -66,10 +66,14 @@ class ActionButton: NSButton {
 final class GlyphButton: ActionButton {
     private var tracking: NSTrackingArea?
     private var hovered = false
-    var active = false { didSet { needsDisplay = true } }
+    var active = false { didSet { needsDisplay = true; setAccessibilityValue(active) } }
     var marker = false
     var swatch: Ink? { didSet { needsDisplay = true } }
-    var thickness: CGFloat? { didSet { needsDisplay = true } }
+    var caption: String? { didSet { needsDisplay = true } }
+    var accent = NSColor.controlAccentColor
+    var strokeSample: CGFloat?
+    var blockSample: CGFloat?
+    var textSample: Bool?
     var useArrow = false
     var tint: NSColor?
     var pointSize: CGFloat
@@ -95,15 +99,29 @@ final class GlyphButton: ActionButton {
     override func mouseExited(with event: NSEvent) { hovered = false; needsDisplay = true }
     override func rightMouseDown(with event: NSEvent) { right?() }
     override func draw(_ dirtyRect: NSRect) {
-        let accent = marker || useArrow || ["squareshape.split.3x3", "crop", "cursorarrow"].contains(glyph) ? Ink.palette[0].color : NSColor.controlAccentColor
         if active || ((hovered || isHighlighted) && isEnabled) {
             let back = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 8, yRadius: 8)
             if active { accent.withAlphaComponent(isHighlighted ? 0.27 : 0.16).setFill() }
             else { NSColor.labelColor.withAlphaComponent(isHighlighted ? 0.17 : 0.08).setFill() }
             back.fill()
+            if active {
+                back.lineWidth = 1
+                accent.withAlphaComponent(0.7).setStroke()
+                back.stroke()
+            }
         }
         let ink: NSColor = isEnabled ? (tint ?? (active ? accent : .labelColor)) : .disabledControlTextColor
-        let center = bounds.center
+        var center = bounds.center
+        if let caption {
+            let text = caption as NSString
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: active ? .semibold : .regular),
+                .foregroundColor: active ? accent : NSColor.secondaryLabelColor
+            ]
+            let width = text.size(withAttributes: attrs).width
+            text.draw(at: CGPoint(x: floor(center.x - width / 2), y: bounds.height - 16), withAttributes: attrs)
+            center.y -= 7
+        }
         if let swatch {
             let r = pointSize / 2
             let path = NSBezierPath(ovalIn: CGRect(origin: center, size: .zero).outset(r))
@@ -112,9 +130,39 @@ final class GlyphButton: ActionButton {
             NSColor.labelColor.withAlphaComponent(0.24).setStroke()
             path.lineWidth = 1
             path.stroke()
-        } else if let thickness {
-            ink.setFill()
-            NSBezierPath(ovalIn: CGRect(origin: center, size: .zero).outset(thickness * 0.53 + 1)).fill()
+        } else if let blockSample {
+            for x in 0..<2 {
+                for y in 0..<2 {
+                    ink.withAlphaComponent(x == y ? 0.95 : 0.32).setFill()
+                    CGRect(x: center.x + CGFloat(x - 1) * blockSample,
+                           y: center.y + CGFloat(y - 1) * blockSample, width: blockSample, height: blockSample).fill()
+                }
+            }
+        } else if let strokeSample {
+            let line = NSBezierPath()
+            let dx = (bounds.width * 0.61 - strokeSample) / 2
+            line.move(to: CGPoint(x: center.x - dx, y: center.y))
+            line.line(to: CGPoint(x: center.x + dx, y: center.y))
+            line.lineWidth = strokeSample
+            line.lineCapStyle = .round
+            ink.setStroke()
+            line.stroke()
+        } else if let outlined = textSample {
+            var attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: pointSize, weight: .bold), .foregroundColor: ink
+            ]
+            if outlined {
+                let shadow = NSShadow()
+                shadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
+                shadow.shadowOffset = CGSize(width: 0, height: -1)
+                shadow.shadowBlurRadius = 2
+                attrs[.shadow] = shadow
+                attrs[.strokeWidth] = -9
+                attrs[.strokeColor] = NSColor.white
+            }
+            let text = "A" as NSString
+            let size = text.size(withAttributes: attrs)
+            text.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2), withAttributes: attrs)
         } else if useArrow {
             let delta = CGPoint(x: pointSize * 0.52, y: -pointSize * 0.52)
             var paint = Paint()

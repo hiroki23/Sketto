@@ -22,7 +22,7 @@ final class Editor {
     private(set) var mask = Tool.mosaic
     private var previous = Tool.arrow
     private var paint: Paint
-    var style: Paint { selected.first?.style ?? paint }
+    var style: Paint { selected.first?.style ?? styleForNewMark(tool) }
     var crop: CGRect?
     var selection: Set<UUID> = []
     var selected: [Mark] { marks.filter { selection.contains($0.id) } }
@@ -57,6 +57,55 @@ final class Editor {
     func selectSteps() {
         select(.stamp)
         setStyle { $0.stamp = .step }
+    }
+
+    func styleForNewMark(_ tool: Tool) -> Paint {
+        var result = paint
+        if let sizes = tool.sizes {
+            let px = defaults.integer(forKey: "size.\(tool.rawValue)")
+            result.width = sizes.width(at: sizes.pixels.firstIndex(of: px) ?? sizes.defaultIndex)
+        }
+        if tool == .text { result.outline = defaults.object(forKey: "textOutline") as? Bool ?? paint.outline }
+        return result
+    }
+
+    func displayStyle(for tool: Tool) -> Paint {
+        if let mark = single, mark.tool == tool { return mark.style }
+        return styleForNewMark(tool)
+    }
+
+    func setTextOutline(_ enabled: Bool) {
+        defaults.set(enabled, forKey: "textOutline")
+        let before = document
+        for i in marks.indices where selection.contains(marks[i].id) && marks[i].tool == .text {
+            marks[i].style.outline = enabled
+        }
+        finish(before, String(localized: "Change Style", bundle: .sketto))
+    }
+
+    var canSetSize: Bool {
+        selection.isEmpty ? tool.sizes != nil : selected.contains { $0.tool.sizes != nil }
+    }
+
+    func setSize(_ index: Int, for target: Tool? = nil) {
+        let before = document
+        if selection.isEmpty || target != nil {
+            let chosen = target ?? tool
+            guard let scale = chosen.sizes, scale.pixels.indices.contains(index) else { return }
+            defaults.set(scale.pixels[index], forKey: "size.\(chosen.rawValue)")
+        }
+        if !selection.isEmpty {
+            var updated = marks
+            for i in updated.indices where selection.contains(updated[i].id) {
+                let chosen = updated[i].tool
+                guard target == nil || target == chosen, let scale = chosen.sizes,
+                      scale.pixels.indices.contains(index) else { continue }
+                updated[i].style.width = scale.width(at: index)
+                if target == nil { defaults.set(scale.pixels[index], forKey: "size.\(chosen.rawValue)") }
+            }
+            marks = updated
+        }
+        finish(before, String(localized: "Change Size", bundle: .sketto))
     }
 
     func setStyle(_ body: (inout Paint) -> Void) {
@@ -166,7 +215,7 @@ final class Editor {
     }
 
     func start(_ point: CGPoint) -> Mark {
-        var mark = Mark(tool, paint, at: point)
+        var mark = Mark(tool, styleForNewMark(tool), at: point)
         if mark.isStep { mark.stepNumber = nextStep }
         return mark
     }

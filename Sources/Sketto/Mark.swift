@@ -20,7 +20,7 @@ struct Mark: Codable, Equatable, Identifiable {
         if tool.isSketch { points = [start] }
     }
 
-    var stampRadius: CGFloat { style.lineWidth * 2.6 + 8 }
+    var stampRadius: CGFloat { ToolSizes.stamp.size(for: style.lineWidth) / 2 }
     var stampFont: NSFont { .systemFont(ofSize: max(9, stampRadius * 0.74), weight: .semibold) }
     var labelRect: CGRect {
         let r = stampRadius
@@ -60,7 +60,7 @@ struct Mark: Codable, Equatable, Identifiable {
         return result.outset(tool.isMask ? 0 : stroke * 0.5 + 2)
     }
 
-    var stroke: CGFloat { style.lineWidth * (tool == .highlighter ? 3.3 : 1) }
+    var stroke: CGFloat { tool == .highlighter ? ToolSizes.highlighter.size(for: style.lineWidth) : style.lineWidth }
 
     var arrowPath: CGPath {
         let d = end - start, length = max(0.01, d.length)
