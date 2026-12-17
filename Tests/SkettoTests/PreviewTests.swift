@@ -84,7 +84,10 @@ private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
     try Files.export(document, format: .skt).write(to: sample, options: .atomic)
     let read = try Files.open(sample)
     #expect(read.page.marks == document.page.marks)
-    let editor = Editor(read)
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let editor = Editor(read, defaults: defaults)
     let workspace = Workspace(editor: editor, isNew: false)
     let window = NSWindow(contentRect: workspace.frame, styleMask: .titled, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
@@ -127,6 +130,44 @@ private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
         let swatch = try snapshot(of: palette)
         try Files.encode(swatch).write(to: directory.appendingPathComponent("palette-" + name))
     }
+
+    for tool in [Tool.arrow, .rectangle, .pen, .text] {
+        workspace.tools.choose(tool)
+        let styles = try #require(workspace.subviews.last as? ToolPalette)
+        let area = CGRect(x: 0, y: styles.frame.minY - 10, width: styles.frame.maxX + 12, height: styles.frame.height + 20)
+        for (name, color, appearance) in [
+            ("Blue", Ink.palette[6], NSAppearance.Name.aqua),
+            ("White", Ink.palette[10], .aqua),
+            ("Yellow", Ink.palette[3], .aqua),
+            ("Green", Ink.palette[4], .aqua),
+            ("Gray", Ink.palette[9], .darkAqua),
+            ("Black", Ink.palette[8], .darkAqua)
+        ] {
+            window.appearance = NSAppearance(named: appearance)
+            editor.setStyle { $0.ink = color }
+            let crop = try #require(snapshot(of: workspace).cropping(to: area.applying(CGAffineTransform(scaleX: 2, y: 2))))
+            try Files.encode(crop).write(to: directory.appendingPathComponent("\(tool.rawValue)-\(name).png"))
+        }
+    }
+    window.appearance = NSAppearance(named: .aqua)
+    workspace.tools.hide()
+    let heading = try #require(editor.marks.first { $0.tool == .text })
+    editor.selection = [heading.id]
+    editor.update()
+    workspace.canvas.selectionButton.performClick(nil)
+    let textMenu = try #require(workspace.subviews.last as? ToolPalette)
+    #expect(textMenu.scope == .mark(heading.id))
+    try Files.encode(snapshot(of: textMenu)).write(to: directory.appendingPathComponent("TextPlain.png"))
+    textMenu.variants[0].performClick(nil)
+    try Files.encode(snapshot(of: workspace, scale: 1)).write(to: directory.appendingPathComponent("TextContext.png"))
+    let light = try snapshot(of: textMenu)
+    try Files.encode(light).write(to: directory.appendingPathComponent("TextOutline.png"))
+    window.appearance = NSAppearance(named: .darkAqua)
+    let dark = try snapshot(of: textMenu)
+    try Files.encode(dark).write(to: directory.appendingPathComponent("TextDark.png"))
+    // The margin behind the size samples must follow an appearance change while the menu stays open.
+    #expect(try colorAt(light, 6, light.height / 2).color.brightnessComponent > 0.5)
+    #expect(try colorAt(dark, 6, dark.height / 2).color.brightnessComponent < 0.5)
 }
 
 // Replay the sample in the real editor. The canvas draws each in-progress

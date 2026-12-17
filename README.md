@@ -85,9 +85,9 @@ Click a tool on the left or press its letter while the canvas has focus. The Too
 | `V` | Select | Drag to select multiple annotations. Shift-click to add or remove an item. |
 
 - Click an existing annotation to move it. Hold ⌘ while dragging to draw over it.
-- The two buttons at the bottom left set the color and size for new annotations. Each tool uses the same size level, from smallest to largest. Press ⌥⌘1 through ⌥⌘5 to choose a level.
+- The two buttons at the bottom left set the color and size for new annotations. One size level carries across tools. Each tool maps that level to its own scale, so you can switch from a fine pen to a broader highlighter. Press ⌥⌘1 through ⌥⌘5 to choose a level.
 - Select an annotation and click the ellipsis near its lower-right corner, or right-click or Control-click the annotation. Use the menu to change its type, size, or color, duplicate it, or delete it. These edits leave your drawing defaults unchanged.
-- Choose a white outline or plain text in the text palette. Open the color palette and click the ellipsis for more colors and style options.
+- Use the **Aa** samples in the text palette to compare outlined and plain text in your selected color. Open the color palette and click the ellipsis for more colors and style options.
 - Nudge a selection with the arrow keys. Use `⌘D` to duplicate, Delete to remove, `⌘Z` to undo, and `⇧⌘Z` to redo.
 - Press `⌘0` to fit the window or `⌘1` for actual size. Pinch to zoom, hold Space to pan, or drag the triangles outside the canvas to add margins.
 - Use the Image menu to rotate or flip the page.

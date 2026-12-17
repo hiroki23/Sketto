@@ -56,6 +56,50 @@ private final class CanvasFixture {
     }
 }
 
+@Test @MainActor func canvasDimensionsSurviveFieldFocus() throws {
+    _ = NSApplication.shared
+    let size = CGSize(width: 1000, height: 680)
+    let panel = SizePanel(size: size, newFile: true)
+    panel.alert.layout()
+    let window = panel.alert.window
+    let width = try #require(window.initialFirstResponder as? NSTextField)
+    #expect(window.makeFirstResponder(width))
+    #expect(panel.targetSize == size)
+    #expect(window.makeFirstResponder(nil))
+    #expect(try Sheet.blank(size: panel.targetSize).size == size)
+
+    for (input, expected) in [("1", 1), ("１２８０", 1280), (1000.formatted(), 1000), ("1,2x", 0), ("", 0)] {
+        width.stringValue = input
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: width))
+        #expect(panel.targetSize.width == CGFloat(expected))
+        #expect(panel.alert.buttons[0].isEnabled == (expected > 0))
+    }
+}
+
+@Test @MainActor func resizeDimensionsKeepFourDigitsAfterScaling() throws {
+    _ = NSApplication.shared
+    let panel = SizePanel(size: CGSize(width: 1920, height: 1080))
+    panel.alert.layout()
+    let view = try #require(panel.alert.accessoryView)
+    let inputs = view.subviews.compactMap { $0 as? NSTextField }.filter { $0.isEditable }
+    let width = try #require(inputs.first)
+    let height = try #require(inputs.last)
+    let window = panel.alert.window
+    #expect(window.makeFirstResponder(width))
+    #expect(window.makeFirstResponder(height))
+    #expect(panel.targetSize == CGSize(width: 1920, height: 1080))
+    height.stringValue = "1440"
+    panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: height))
+    #expect(window.makeFirstResponder(width))
+    #expect(panel.targetSize == CGSize(width: 2560, height: 1440))
+
+    let slider = try #require(view.subviews.compactMap { $0 as? NSSlider }.first)
+    slider.integerValue = 150
+    #expect(slider.sendAction(slider.action, to: slider.target))
+    #expect(window.makeFirstResponder(height))
+    #expect(panel.targetSize == CGSize(width: 2880, height: 1620))
+}
+
 @Test @MainActor func firstDragAndUndoOnFittedCanvas() throws {
     let f = try CanvasFixture()
     defer { f.window.close() }
@@ -138,11 +182,95 @@ private final class CanvasFixture {
             let mark = session.start(.zero)
             #expect(mark.style.width == sizes.width(at: 1))
             #expect(mark.style.ink == Ink.palette[4])
-            if tool == .text { #expect(!mark.style.outline && mark.style.fontSize == 16) }
+            if tool == .text { #expect(!mark.style.outline && mark.style.fontSize == 24) }
             if tool == .highlighter { #expect(abs(mark.stroke - 12) < 0.001) }
-            if tool == .pen { #expect(mark.stroke == 2) }
+            if tool == .pen { #expect(mark.stroke == 4) }
         }
     }
+}
+
+@Test @MainActor func allSizeLevelsMatchTheNewMarkAndPalette() throws {
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let editor = Editor(Document(try Sheet.blank()), defaults: defaults)
+    let middle: [Tool: Int] = [
+        .arrow: 9, .line: 6, .rectangle: 5, .rounded: 5, .ellipse: 5,
+        .pen: 6, .highlighter: 20, .text: 32, .stamp: 48, .mosaic: 18
+    ]
+    #expect(editor.sizeLevel == 2)
+    for tool in Tool.allCases {
+        editor.select(tool)
+        guard let sizes = tool.sizes else {
+            #expect(middle[tool] == nil && !editor.canSetSize)
+            continue
+        }
+        #expect(sizes.pixels.count == ToolSizes.labels.count)
+        #expect(sizes.pixels[2] == middle[tool])
+        var last: CGFloat = 0
+        for level in sizes.pixels.indices {
+            editor.setSize(level)
+            let mark = editor.start(.zero)
+            let actual: CGFloat
+            switch tool {
+            case .text: actual = mark.style.fontSize
+            case .stamp: actual = 2 * mark.stampRadius
+            case .mosaic: actual = ToolSizes.mosaic.size(for: mark.style.lineWidth).rounded()
+            default: actual = mark.stroke
+            }
+            #expect(actual > last && abs(actual - CGFloat(sizes.pixels[level])) < 0.001)
+            #expect(sizes.closestLevel(to: mark.style.width) == level)
+            let menu = ToolPalette(editor: editor, scope: .size)
+            #expect(menu.levels.map(\.active) == sizes.pixels.indices.map { $0 == level })
+            if tool.isBox || tool.hasEnds || tool == .pen {
+                #expect(menu.levels[level].strokeSample == actual)
+            }
+            last = actual
+        }
+    }
+}
+
+@Test @MainActor func toolIconsAndVariantsFollowDrawingInk() throws {
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let f = try CanvasFixture(defaults: defaults)
+    defer { f.window.close() }
+    let tools = f.space.tools
+    let buttons = tools.subviews.compactMap { $0 as? GlyphButton }
+    let blue = Ink.palette[6]
+    let custom = Ink(0x306A42)
+    for group in [Tool.arrow, .rectangle, .pen, .text] {
+        tools.choose(group)
+        let palette = try #require(f.space.subviews.last as? ToolPalette)
+        let icon = try #require(buttons.first { $0.active && $0.glyph == group.symbol })
+        for ink in [blue, custom] {
+            f.editor.setStyle { $0.ink = ink }
+            #expect(icon.tint == ink.color)
+            #expect(!palette.variants.isEmpty && palette.variants.allSatisfy { $0.tint == ink.color })
+        }
+        if group != .text {
+            let variant = try #require(palette.variants.last)
+            variant.performClick(nil)
+            #expect(f.editor.tool != group)
+            #expect(icon.tint == custom.color && icon.glyph == f.editor.tool.symbol)
+        }
+        tools.hide()
+        f.editor.select(.select)
+        #expect(icon.tint == nil)
+    }
+    tools.choose(.stamp)
+    let stamps = try #require(f.space.subviews.last as? ToolPalette)
+    #expect(stamps.variants.compactMap(\.tint) == Stamp.allCases.map { $0.color.color })
+    tools.choose(.mosaic)
+    let masks = try #require(f.space.subviews.last as? ToolPalette)
+    #expect(masks.variants.allSatisfy { $0.tint == nil })
+    for tool in [Tool.mosaic, .redact, .crop, .select] {
+        f.editor.select(tool)
+        let icon = try #require(buttons.first { $0.active && $0.glyph == tool.symbol })
+        #expect(icon.tint == nil)
+    }
+    #expect(!f.editor.timeline.dirty)
 }
 
 @Test @MainActor func separateToolbarControlsLeaveExistingMarksAlone() throws {
@@ -156,8 +284,14 @@ private final class CanvasFixture {
     tools.choose(.text)
     let text = try palette()
     #expect(text.levels.isEmpty)
+    #expect(text.variants.map(\.textSample) == [.style(outlined: true), .style(outlined: false)])
+    #expect(tools.size.textSample == .size)
     text.variants[1].performClick(nil)
     #expect(!f.editor.style.outline)
+    #expect(tools.size.textSample == .size)
+    tools.showSizes()
+    let textSizes = try palette()
+    #expect(textSizes.levels.count == 5 && textSizes.levels.allSatisfy { $0.textSample == .size })
     tools.choose(.rectangle)
     let shapes = try palette()
     #expect(shapes.variants.count == 3)
@@ -176,7 +310,7 @@ private final class CanvasFixture {
     #expect(sizes.superview == nil && !f.editor.timeline.dirty)
     try f.drag(CGPoint(x: 410, y: 100), CGPoint(x: 740, y: 102), flags: .shift)
     let mark = try #require(f.editor.single)
-    #expect(mark.tool == .pen && mark.points.count == 2 && mark.stroke == 1)
+    #expect(mark.tool == .pen && mark.points.count == 2 && mark.stroke == 2)
     tools.color.performClick(nil)
     let colors = try palette()
     #expect(colors.levels.isEmpty)
@@ -184,7 +318,7 @@ private final class CanvasFixture {
     tools.size.performClick(nil)
     try palette().levels[3].performClick(nil)
     #expect(f.editor.single == mark)
-    #expect(f.editor.start(.zero).stroke == 7 && f.editor.style.ink == Ink.palette[6])
+    #expect(f.editor.start(.zero).stroke == 10 && f.editor.style.ink == Ink.palette[6])
     f.editor.restore(undo: true)
     #expect(f.editor.marks.isEmpty)
 }
@@ -213,6 +347,7 @@ private final class CanvasFixture {
     menu.variants[1].performClick(nil)
     menu.levels[4].performClick(nil)
     #expect(f.editor.single?.tool == .rounded && f.editor.single?.stroke == 12)
+    #expect(f.editor.single?.effectiveCornerRadius == 18)
     #expect(abs(button.frame.midY - f.canvas.rect(box.bounds).maxY) <= 0.5)
     #expect(f.editor.style == defaultStyle)
     button.performClick(nil)
@@ -323,11 +458,16 @@ private final class CanvasFixture {
     palette.colors[3].performClick(nil)
     let changed = try #require(f.editor.single)
     #expect(changed.tool == .ellipse && changed.bounds == original.bounds)
-    #expect(changed.stroke == 7 && changed.style.ink == Ink.palette[6])
+    #expect(changed.stroke == 8 && changed.style.ink == Ink.palette[6])
+    #expect(palette.variants.allSatisfy { $0.tint == changed.style.ink.color })
+    let pen = try #require(f.space.tools.subviews.compactMap { $0 as? GlyphButton }.first { $0.glyph == Tool.pen.symbol })
+    #expect(pen.tint == style.ink.color)
     #expect(f.editor.marks == [changed, other])
     #expect(f.editor.tool == .pen && f.editor.shape == .rectangle)
     #expect(f.editor.style == style && f.space.tools.color.swatch == style.ink)
-    #expect(Editor(f.editor.document, defaults: defaults).style == style)
+    let reopenedEditor = Editor(f.editor.document, defaults: defaults)
+    #expect(reopenedEditor.styleForNewMark(.pen) == style)
+    #expect(reopenedEditor.styleForNewMark(.rectangle) == original.style)
     try f.key(53)
     #expect(palette.superview == nil && f.editor.selection.isEmpty)
     try f.mouse(.leftMouseDown, changed.bounds.center, flags: .control)
@@ -375,13 +515,38 @@ private final class CanvasFixture {
     #expect(try JSONDecoder().decode(Mark.self, from: JSONEncoder().encode(two)) == two)
     arrow.variants[2].performClick(nil)
     #expect(f.editor.single?.tool == .line && f.editor.single?.start == a && f.editor.single?.end == b)
+    #expect(f.editor.single?.stroke == 6 && arrow.levels[2].active)
+    arrow.variants[0].performClick(nil)
+    #expect(f.editor.single?.stroke == 9 && arrow.levels[2].active)
+    arrow.levels[4].performClick(nil)
+    arrow.variants[2].performClick(nil)
+    #expect(f.editor.single?.stroke == 16 && arrow.levels[4].active)
+    arrow.colors[2].performClick(nil)
+    #expect(arrow.variants.allSatisfy { $0.tint == Ink.palette[4].color })
     let pen = try open(.pen)
     pen.variants[1].performClick(nil)
     #expect(f.editor.single?.tool == .highlighter && f.editor.single?.points == [a, b])
-    #expect(pen.levels[2].active)
+    #expect(pen.levels[2].active && f.editor.single?.stroke == 20)
+    pen.variants[0].performClick(nil)
+    #expect(pen.levels[2].active && f.editor.single?.stroke == 6)
+    pen.colors[3].performClick(nil)
+    #expect(pen.variants.allSatisfy { $0.tint == Ink.palette[6].color })
     let text = try open(.text)
+    #expect(text.variants.map(\.textSample) == [.style(outlined: true), .style(outlined: false)])
+    #expect(text.variants.map(\.active) == [true, false])
+    #expect(text.levels.count == 5 && text.levels.allSatisfy { $0.textSample == .size })
+    let sizes = text.levels.map(\.pointSize)
     text.variants[1].performClick(nil)
     #expect(f.editor.single?.style.outline == false && f.editor.styleForNewMark(.text).outline)
+    #expect(text.variants.map(\.active) == [false, true])
+    #expect(text.levels.map(\.pointSize) == sizes && text.levels.allSatisfy { $0.textSample == .size })
+    text.variants[0].performClick(nil)
+    #expect(f.editor.single?.style.outline == true && text.variants[0].active)
+    let shared = f.editor.styleForNewMark(.text).ink
+    text.colors[3].performClick(nil)
+    #expect(text.variants.allSatisfy { $0.tint == Ink.palette[6].color })
+    #expect(f.editor.single?.style.ink == Ink.palette[6])
+    #expect(f.editor.styleForNewMark(.text).ink == shared)
     let stamp = try open(.stamp)
     stamp.variants[5].performClick(nil)
     stamp.colors[3].performClick(nil)

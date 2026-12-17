@@ -85,8 +85,12 @@ final class ToolStrip: FlippedView {
             button.glyph = t == .stamp ? style.stamp.symbol : t.symbol
             button.useArrow = t == .arrow
             button.doubleHeaded = style.doubleHeaded == true
-            button.tint = t == .stamp ? style.stampColor.color : nil
             button.active = editor.tool.group == group
+            if t == .stamp {
+                button.tint = style.stampColor.color
+            } else {
+                button.tint = button.active && t.usesInk ? style.ink.color : nil
+            }
             let help = "\(t.title)  ⌥⌘\(t.key.uppercased())"
             button.toolTip = help
             button.setAccessibilityLabel(help)
@@ -141,10 +145,6 @@ final class ToolStrip: FlippedView {
         view.dismiss = { [weak self] in self?.hide() }
         view.reposition = { [weak self] in self?.placeFlyout() }
         view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-        view.layer?.borderColor = NSColor.separatorColor.cgColor
-        view.layer?.borderWidth = 0.5
-        view.layer?.cornerRadius = 11
         view.layer?.shadowColor = NSColor.black.cgColor
         view.layer?.shadowOpacity = 0.2
         view.layer?.shadowRadius = 8

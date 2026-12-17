@@ -8,11 +8,11 @@ extension GlyphButton {
         blockSample = nil
         pointSize = 12 + CGFloat(index) * 3
         switch tool {
-        case .text: textSample = style.outline
+        case .text: textSample = .size
         case .stamp: glyph = style.stamp.symbol
         case .mosaic: blockSample = [2, 3, 4, 6, 9][index]
         case .highlighter: strokeSample = [4, 7, 10, 13, 16][index]
-        default: strokeSample = [1, 2, 4, 7, 12][index]
+        default: strokeSample = CGFloat((tool.sizes ?? .stroke).pixels[index])
         }
     }
 }
@@ -48,6 +48,15 @@ final class ToolPalette: FlippedView {
         refresh()
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let panel = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: 11, yRadius: 11)
+        NSColor.windowBackgroundColor.setFill()
+        panel.fill()
+        NSColor.separatorColor.setStroke()
+        panel.lineWidth = 0.5
+        panel.stroke()
+    }
 
     func refresh() {
         if markID != nil && current == nil { dismiss?(); return }
@@ -113,7 +122,7 @@ final class ToolPalette: FlippedView {
                 self?.pinned.toggle()
                 self?.refresh()
             }
-            put(button, width - 36, y + 4, 28, 28)
+            put(button, width - 36, y + (height - 28) / 2, 28, 28)
         }
         y += height + 4
     }
@@ -137,8 +146,8 @@ final class ToolPalette: FlippedView {
     private func changeTool(_ tool: Tool, doubleHeaded: Bool = false) {
         if let id = markID {
             editor.changeMark(id) { mark in
-                // Keep the same relative weight when moving between pen and highlighter.
-                if mark.tool.isSketch, tool != mark.tool, let old = mark.tool.sizes, let next = tool.sizes {
+                // Preserve the level across scales, and exact custom widths within a scale.
+                if let old = mark.tool.sizes, let next = tool.sizes, old != next {
                     mark.style.width = next.width(at: old.closestLevel(to: mark.style.width))
                 }
                 mark.tool = tool
@@ -155,13 +164,13 @@ final class ToolPalette: FlippedView {
         case .text:
             for outline in [true, false] {
                 let name = outline ? String(localized: "White outline", bundle: .sketto) : String(localized: "No outline", bundle: .sketto)
-                let item = GlyphButton("", help: name, size: 19) { [weak self] in
+                let item = GlyphButton("", help: name, size: 25) { [weak self] in
                     guard let self else { return }
                     if markID != nil { changeStyle { $0.outline = outline } }
                     else { editor.setTextOutline(outline) }
                 }
                 item.active = paint.outline == outline
-                item.textSample = outline
+                item.textSample = .style(outlined: outline)
                 variants.append(item)
             }
         case .stamp:
@@ -194,7 +203,10 @@ final class ToolPalette: FlippedView {
                 variants.append(item)
             }
         }
-        row(variants, pin: markID == nil)
+        if tool.usesInk {
+            for item in variants { item.tint = paint.ink.color }
+        }
+        row(variants, height: tool == .text ? 48 : 36, pin: markID == nil)
     }
 
     private func chooseColor(_ ink: Ink) {

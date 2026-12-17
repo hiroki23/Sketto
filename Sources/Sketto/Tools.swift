@@ -57,6 +57,7 @@ enum Tool: String, Codable, CaseIterable {
         }
     }
 
+    var usesInk: Bool { self == .text || hasEnds || isBox || isSketch }
     var isSketch: Bool { self == .pen || self == .highlighter }
     var isMask: Bool { self == .mosaic || self == .redact }
     var isBox: Bool { self == .rectangle || self == .rounded || self == .ellipse }

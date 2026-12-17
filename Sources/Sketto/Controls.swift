@@ -63,6 +63,12 @@ class ActionButton: NSButton {
     @objc private func invoke() { perform?() }
 }
 
+private extension NSColor {
+    var sampleBrightness: CGFloat {
+        0.299 * redComponent + 0.587 * greenComponent + 0.114 * blueComponent
+    }
+}
+
 final class GlyphButton: ActionButton {
     private var tracking: NSTrackingArea?
     private var hovered = false
@@ -72,10 +78,14 @@ final class GlyphButton: ActionButton {
     var accent = NSColor.controlAccentColor
     var strokeSample: CGFloat?
     var blockSample: CGFloat?
-    var textSample: Bool?
+    enum TextSample: Equatable {
+        case size
+        case style(outlined: Bool)
+    }
+    var textSample: TextSample? { didSet { needsDisplay = true } }
     var useArrow = false
     var doubleHeaded = false
-    var tint: NSColor?
+    var tint: NSColor? { didSet { needsDisplay = true } }
     var pointSize: CGFloat
     var glyph: String { didSet { needsDisplay = true } }
     var right: (() -> Void)?
@@ -98,7 +108,67 @@ final class GlyphButton: ActionButton {
     override func mouseEntered(with event: NSEvent) { hovered = true; needsDisplay = true }
     override func mouseExited(with event: NSEvent) { hovered = false; needsDisplay = true }
     override func rightMouseDown(with event: NSEvent) { right?() }
+
+    private var dark: Bool {
+        effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    private func drawTextStyle(outlined: Bool) {
+        // Keep the white edge visible even when the annotation itself is white.
+        let neutral = Ink(dark ? 0x171E2B : 0x202733).color
+        let selected = tint?.usingColorSpace(.sRGB) ?? neutral
+        let ink = min(selected.redComponent, selected.greenComponent, selected.blueComponent) > 0.88
+            ? neutral : selected
+        let background: NSColor
+        switch ink.sampleBrightness {
+        case 0.45...: background = Ink(0x303C4C).color
+        case 0.3...: background = Ink(dark ? 0xCBD2DC : 0xD8DEE8).color
+        default: background = Ink(dark ? 0xA6ADBA : 0xC6CCD6).color
+        }
+        let tile = NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 1), xRadius: 8, yRadius: 8)
+        background.setFill()
+        tile.fill()
+        if hovered || isHighlighted {
+            NSColor.white.withAlphaComponent(isHighlighted ? 0.23 : 0.1).setFill()
+            tile.fill()
+        }
+        if active {
+            accent.setStroke()
+            tile.lineWidth = 2
+            tile.stroke()
+            let y = isFlipped ? tile.bounds.minY + 9 : tile.bounds.maxY - 9
+            accent.setFill()
+            NSBezierPath(ovalIn: CGRect(x: tile.bounds.maxX - 12, y: y - 3, width: 6, height: 6)).fill()
+        }
+
+        let sample = "Aa" as NSString
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: pointSize, weight: .bold),
+            .foregroundColor: ink
+        ]
+        let size = sample.size(withAttributes: attrs)
+        let origin = CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2)
+        if outlined {
+            // Paint the fill last so the stroke cannot thin the letterforms.
+            var edge = attrs
+            edge[.strokeWidth] = -16
+            edge[.strokeColor] = NSColor.white
+            edge[.foregroundColor] = NSColor.white
+            let shadow = NSShadow()
+            shadow.shadowOffset = CGSize(width: 0, height: -1)
+            shadow.shadowBlurRadius = 1.5
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.4)
+            edge[.shadow] = shadow
+            sample.draw(at: origin, withAttributes: edge)
+        }
+        sample.draw(at: origin, withAttributes: attrs)
+    }
+
     override func draw(_ dirtyRect: NSRect) {
+        if case .style(let outlined) = textSample {
+            drawTextStyle(outlined: outlined)
+            return
+        }
         if active || ((hovered || isHighlighted) && isEnabled) {
             let back = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 8, yRadius: 8)
             if active { accent.withAlphaComponent(isHighlighted ? 0.27 : 0.16).setFill() }
@@ -110,7 +180,31 @@ final class GlyphButton: ActionButton {
                 back.stroke()
             }
         }
+        drawGlyph()
+        if marker {
+            let tip = NSBezierPath()
+            tip.move(to: CGPoint(x: bounds.maxX - 8, y: bounds.maxY - 5))
+            tip.line(to: CGPoint(x: bounds.maxX - 4, y: bounds.maxY - 9))
+            tip.line(to: CGPoint(x: bounds.maxX - 4, y: bounds.maxY - 5))
+            tip.close()
+            NSColor.secondaryLabelColor.setFill()
+            tip.fill()
+        }
+    }
+
+    private func drawGlyph() {
         let ink: NSColor = isEnabled ? (tint ?? (active ? accent : .labelColor)) : .disabledControlTextColor
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        if isEnabled, let color = tint?.usingColorSpace(.sRGB),
+           dark ? color.sampleBrightness < 0.3 : color.sampleBrightness > 0.65 {
+            // Separate low-contrast ink from the toolbar without changing the selected color.
+            let shadow = NSShadow()
+            shadow.shadowColor = dark ? .white : NSColor.black.withAlphaComponent(0.8)
+            shadow.shadowOffset = .zero
+            shadow.shadowBlurRadius = 1.5
+            shadow.set()
+        }
         let center = bounds.center
         if let swatch {
             let r = pointSize / 2
@@ -128,9 +222,7 @@ final class GlyphButton: ActionButton {
                 check.lineWidth = 2.2
                 check.lineCapStyle = .round
                 check.lineJoinStyle = .round
-                let c = swatch.color
-                let brightness = 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent
-                (brightness > 0.65 ? NSColor.black : .white).setStroke()
+                (swatch.color.sampleBrightness > 0.65 ? NSColor.black : .white).setStroke()
                 check.stroke()
             }
         } else if let blockSample {
@@ -150,20 +242,11 @@ final class GlyphButton: ActionButton {
             line.lineCapStyle = .round
             ink.setStroke()
             line.stroke()
-        } else if let outlined = textSample {
-            var attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: pointSize, weight: .bold), .foregroundColor: ink
-            ]
-            if outlined {
-                let shadow = NSShadow()
-                shadow.shadowColor = NSColor.black.withAlphaComponent(0.55)
-                shadow.shadowOffset = CGSize(width: 0, height: -1)
-                shadow.shadowBlurRadius = 2
-                attrs[.shadow] = shadow
-                attrs[.strokeWidth] = -9
-                attrs[.strokeColor] = NSColor.white
-            }
+        } else if textSample == .size {
             let text = "A" as NSString
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: pointSize, weight: .bold), .foregroundColor: NSColor.labelColor
+            ]
             let size = text.size(withAttributes: attrs)
             text.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2), withAttributes: attrs)
         } else if useArrow {
@@ -178,8 +261,10 @@ final class GlyphButton: ActionButton {
                 g.fillPath()
             }
         } else if glyph == "textformat" {
-            let text = "T" as NSString
-            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 23, weight: .bold), .foregroundColor: ink]
+            let text = "Aa" as NSString
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 20, weight: .bold), .foregroundColor: ink
+            ]
             let s = text.size(withAttributes: attrs)
             text.draw(at: CGPoint(x: center.x - s.width / 2, y: center.y - s.height / 2), withAttributes: attrs)
         } else if glyph == "squareshape.split.3x3" {
@@ -206,15 +291,6 @@ final class GlyphButton: ActionButton {
                 return true
             }
             tinted.draw(in: box, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        }
-        if marker {
-            let tip = NSBezierPath()
-            tip.move(to: CGPoint(x: bounds.maxX - 8, y: bounds.maxY - 5))
-            tip.line(to: CGPoint(x: bounds.maxX - 4, y: bounds.maxY - 9))
-            tip.line(to: CGPoint(x: bounds.maxX - 4, y: bounds.maxY - 5))
-            tip.close()
-            NSColor.secondaryLabelColor.setFill()
-            tip.fill()
         }
     }
 }
