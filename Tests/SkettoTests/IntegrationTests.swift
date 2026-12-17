@@ -64,7 +64,7 @@ import Testing
     let arrow = Mark(.arrow, editor.style, at: CGPoint(x: 10, y: 50), to: CGPoint(x: 63, y: 29))
     editor.edit("Arrow") { $0.page.marks.append(arrow) }
     editor.selection = [arrow.id]
-    editor.setStyle { $0.ink = Ink(0x111111) }
+    editor.changeMark(arrow.id) { $0.style.ink = Ink(0x111111) }
     editor.paste(editor.selected)
     #expect(editor.marks.count == 2)
     #expect(editor.marks.first?.id != editor.marks.last?.id)
@@ -100,10 +100,12 @@ import Testing
     #expect(editor.marks.compactMap(\.stepNumber) == [1, 3])
     editor.paste(editor.marks)
     #expect(editor.marks.compactMap(\.stepNumber) == [1, 3, 4, 5])
-    editor.setStyle { $0.width = 12 }
+    let copied = editor.selected
+    editor.selection = [copied[1].id]
+    editor.changeMark(copied[1].id) { $0.style.width = 12 }
     #expect(editor.marks.compactMap(\.stepNumber) == [1, 3, 4, 5])
-    editor.setStyle { $0.stamp = .approved }
-    #expect(editor.nextStep == 4)
+    editor.changeMark(copied[1].id) { $0.style.stamp = .approved }
+    #expect(editor.nextStep == 5)
     editor.restore(undo: true)
     #expect(editor.nextStep == 6)
     editor.jump(to: 1)

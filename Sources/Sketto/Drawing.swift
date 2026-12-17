@@ -174,7 +174,7 @@ enum Drawing {
 
     private static func drawStamp(_ m: Mark, in g: CGContext) {
         let r = m.stampRadius, c = m.start
-        let color = m.style.stamp.color.color
+        let color = m.style.stampColor.color
         let disk = CGRect(origin: c, size: .zero).outset(r)
         let thickness = max(1, r * 0.1)
         let tail = (m.end - c).unit

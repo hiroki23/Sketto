@@ -37,7 +37,7 @@ extension CanvasView {
         view.drawsBackground = true
         view.backgroundColor = .white.withAlphaComponent(0.93)
         view.insertionPointColor = .systemBlue
-        view.textColor = mark.tool == .stamp ? mark.style.stamp.color.color : mark.style.ink.color
+        view.textColor = mark.tool == .stamp ? mark.style.stampColor.color : mark.style.ink.color
         if mark.style.ink.rgb == 0xFFFFFF && mark.tool == .text { view.backgroundColor = .darkGray }
         view.isHorizontallyResizable = false
         view.isVerticallyResizable = false

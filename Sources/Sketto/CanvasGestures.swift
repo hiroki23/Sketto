@@ -13,8 +13,27 @@ extension CanvasView {
         }
     }
 
+    override func rightMouseDown(with event: NSEvent) {
+        guard gesture == nil, editor.crop == nil else { return }
+        _ = dismissPalette?(true)
+        endTyping()
+        window?.makeFirstResponder(self)
+        let point = convert(event.locationInWindow, from: nil)
+        let p = pixel(point)
+        guard editor.page.size.rect.contains(p) else { return }
+        // Prefer visible strokes before falling back to an unfilled shape's interior.
+        let mark = editor.hit(p, zoom: zoom) ?? editor.marks.reversed().first {
+            $0.tool.isBox && $0.path.contains(p.rotated(-$0.rotation, around: $0.bounds.center))
+        }
+        guard let mark else { return }
+        editor.selection = [mark.id]
+        editor.update()
+        onContext?(mark, point)
+    }
+
     override func mouseDown(with event: NSEvent) {
-        onCanvasPress?()
+        if event.modifierFlags.contains(.control) { rightMouseDown(with: event); return }
+        if dismissPalette?(false) == true { return }
         endTyping()
         window?.makeFirstResponder(self)
         let viewPoint = convert(event.locationInWindow, from: nil)
@@ -189,7 +208,7 @@ extension CanvasView {
             holdingSpace = true
             window?.invalidateCursorRects(for: self)
         case 53:
-            onCanvasPress?()
+            _ = dismissPalette?(true)
             if let initial, gesture != nil {
                 editor.document = initial
                 resetGesture()
@@ -209,7 +228,7 @@ extension CanvasView {
             if !command, event.modifierFlags.intersection([.control, .option]).isEmpty,
                let key = event.charactersIgnoringModifiers?.precomposedStringWithCompatibilityMapping.lowercased(),
                key == "n" || Tool.allCases.contains(where: { $0.key == key }) {
-                onCanvasPress?()
+                _ = dismissPalette?(true)
                 if let tool = Tool.allCases.first(where: { $0.key == key }) { editor.select(tool) }
                 else { editor.selectSteps() }
             } else if let mark = editor.single, mark.tool == .stamp, !command,

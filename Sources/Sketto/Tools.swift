@@ -63,7 +63,8 @@ enum Tool: String, Codable, CaseIterable {
     var hasEnds: Bool { self == .arrow || self == .line }
     var group: Tool {
         switch self {
-        case .rectangle, .rounded, .ellipse, .line: return .rectangle
+        case .line: return .arrow
+        case .rounded, .ellipse: return .rectangle
         case .pen, .highlighter: return .pen
         case .redact: return .mosaic
         default: return self
@@ -144,6 +145,10 @@ struct Paint: Codable, Equatable {
     var fill = false
     var fontName = ""
     var stamp = Stamp.approved
+    // Absent in older documents, which use the original arrow and stamp styles.
+    var doubleHeaded: Bool?
+    var stampInk: Ink?
+    var stampColor: Ink { stampInk ?? stamp.color }
     var lineWidth: CGFloat { max(0.5, width) }
     var fontSize: CGFloat { max(4, ToolSizes.text.size(for: width)) }
     var font: NSFont {

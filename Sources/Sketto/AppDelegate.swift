@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var nextOrigin = CGPoint.zero
     private var settings: SettingsWindow?
     private var firstOpen = false
+    let isPreview = Bundle.main.bundleIdentifier == "io.github.hiroki23.Sketto.preview"
     var current: EditorWindow? {
         let active = NSApp.keyWindow ?? NSApp.mainWindow
         return editors.first { $0.window === active }
@@ -22,13 +23,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = symbol("viewfinder", 16, weight: .semibold)
-        item.button?.toolTip = "Sketto"
-        let menu = NSMenu(title: "Sketto")
-        menu.delegate = self
-        item.menu = menu
-        status = item
+        if !isPreview {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            item.button?.image = symbol("viewfinder", 16, weight: .semibold)
+            item.button?.toolTip = "Sketto"
+            let menu = NSMenu(title: "Sketto")
+            menu.delegate = self
+            item.menu = menu
+            status = item
+        }
         captures.onImage = { [weak self] image in
             self?.present(Document(Sheet(paper: Paper(image))), title: Files.snapshotName())
         }
@@ -45,12 +48,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .display: self?.capture(.display)
             }
         }
-        hotkeys.start()
+        if !isPreview { hotkeys.start() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.servicesProvider = self
-        if !firstOpen && editors.isEmpty { blank() }
+        if !isPreview { NSApp.servicesProvider = self }
+        if !firstOpen && editors.isEmpty {
+            if isPreview { openExample() } else { blank() }
+        }
     }
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -161,6 +166,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 throw SkettoError.message(String(localized: "The sample is missing. Open the built Sketto.app to try it.", bundle: .sketto))
             }
             present(try Files.open(url), title: String(localized: "Keyboard Shortcuts (Sample)", bundle: .sketto))
+            if isPreview, let editor = editors.last?.editor, let box = editor.marks.first(where: { $0.tool.isBox }) {
+                editor.selection = [box.id]
+                editor.update()
+            }
         } catch { showError(error, window: current?.window) }
     }
 

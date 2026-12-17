@@ -69,12 +69,12 @@ final class GlyphButton: ActionButton {
     var active = false { didSet { needsDisplay = true; setAccessibilityValue(active) } }
     var marker = false
     var swatch: Ink? { didSet { needsDisplay = true } }
-    var caption: String? { didSet { needsDisplay = true } }
     var accent = NSColor.controlAccentColor
     var strokeSample: CGFloat?
     var blockSample: CGFloat?
     var textSample: Bool?
     var useArrow = false
+    var doubleHeaded = false
     var tint: NSColor?
     var pointSize: CGFloat
     var glyph: String { didSet { needsDisplay = true } }
@@ -111,17 +111,7 @@ final class GlyphButton: ActionButton {
             }
         }
         let ink: NSColor = isEnabled ? (tint ?? (active ? accent : .labelColor)) : .disabledControlTextColor
-        var center = bounds.center
-        if let caption {
-            let text = caption as NSString
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: active ? .semibold : .regular),
-                .foregroundColor: active ? accent : NSColor.secondaryLabelColor
-            ]
-            let width = text.size(withAttributes: attrs).width
-            text.draw(at: CGPoint(x: floor(center.x - width / 2), y: bounds.height - 16), withAttributes: attrs)
-            center.y -= 7
-        }
+        let center = bounds.center
         if let swatch {
             let r = pointSize / 2
             let path = NSBezierPath(ovalIn: CGRect(origin: center, size: .zero).outset(r))
@@ -130,6 +120,19 @@ final class GlyphButton: ActionButton {
             NSColor.labelColor.withAlphaComponent(0.24).setStroke()
             path.lineWidth = 1
             path.stroke()
+            if active {
+                let check = NSBezierPath()
+                check.move(to: center + CGPoint(x: -4, y: 0))
+                check.line(to: center + CGPoint(x: -1, y: 3))
+                check.line(to: center + CGPoint(x: 4, y: -3))
+                check.lineWidth = 2.2
+                check.lineCapStyle = .round
+                check.lineJoinStyle = .round
+                let c = swatch.color
+                let brightness = 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent
+                (brightness > 0.65 ? NSColor.black : .white).setStroke()
+                check.stroke()
+            }
         } else if let blockSample {
             for x in 0..<2 {
                 for y in 0..<2 {
@@ -167,6 +170,7 @@ final class GlyphButton: ActionButton {
             let delta = CGPoint(x: pointSize * 0.52, y: -pointSize * 0.52)
             var paint = Paint()
             paint.width = pointSize * 0.156
+            paint.doubleHeaded = doubleHeaded
             let arrow = Mark(.arrow, paint, at: center - delta, to: center + delta)
             if let g = NSGraphicsContext.current?.cgContext {
                 g.setFillColor(ink.cgColor)

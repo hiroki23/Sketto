@@ -66,15 +66,26 @@ struct Mark: Codable, Equatable, Identifiable {
         let d = end - start, length = max(0.01, d.length)
         let axis = d.unit, cross = axis.normal
         let width = min(style.lineWidth, length * 0.13)
-        let head = min(length * 0.56, max(width * 4.3, min(width * 6.2, length * 0.24)))
+        let both = style.doubleHeaded == true
+        let head = min(length * (both ? 0.39 : 0.56), max(width * 4.3, min(width * 6.2, length * 0.24)))
         let base = end - axis * head, neck = base + axis * (head * 0.25)
         let path = CGMutablePath()
+        let tail = start + axis * (head * 0.75)
+        let back = start + axis * head
         path.move(to: start)
+        if both {
+            path.addLine(to: back + cross * (head * 0.45))
+            path.addLine(to: tail + cross * (width * 0.85))
+        }
         path.addLine(to: neck + cross * (width * 0.85))
         path.addLine(to: base + cross * (head * 0.45))
         path.addLine(to: end)
         path.addLine(to: base - cross * (head * 0.45))
         path.addLine(to: neck - cross * (width * 0.85))
+        if both {
+            path.addLine(to: tail - cross * (width * 0.85))
+            path.addLine(to: back - cross * (head * 0.45))
+        }
         path.closeSubpath()
         return path
     }

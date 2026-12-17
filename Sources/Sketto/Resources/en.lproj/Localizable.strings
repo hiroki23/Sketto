@@ -66,6 +66,7 @@
 "Don’t Save" = "Don’t Save";
 "Drag" = "Drag";
 "Drag for a leader   Double-click to label" = "Drag for a leader   Double-click to label";
+"Double-headed arrow" = "Double-headed arrow";
 "Drag for a line   ⇧ Snap angle" = "Drag for a line   ⇧ Snap angle";
 "Drag for an arrow   ⇧ Snap   ⌥ Reverse" = "Drag for an arrow   ⇧ Snap   ⌥ Reverse";
 "Drag or export image" = "Drag or export image";
@@ -80,6 +81,7 @@
 "Drop an image or PDF" = "Drop an image or PDF";
 "Duplicate" = "Duplicate";
 "Edit" = "Edit";
+"Edit (right-click)" = "Edit (right-click)";
 "Edit from Clipboard" = "Edit from Clipboard";
 "Edit from Clipboard  ⌘V" = "Edit from Clipboard  ⌘V";
 "Editing canvas" = "Editing canvas";
@@ -256,7 +258,7 @@
 "Zoom In" = "Zoom In";
 "Zoom Out" = "Zoom Out";
 "Zoom to Fit" = "Zoom to Fit";
-"help.guide" = "%@  Drag to capture. Press Space for windows.\n%@  Capture the window under the pointer.\n%@  Edit an image from the clipboard.\n\nA Arrow   T Text   R Rectangle   U Rounded   O Ellipse\nL Line   M Pen   I Highlighter   S Stamp   N Step\nX Pixelate   B Black Out   K Crop   V Select\n\nHold ⇧ to constrain angles or ⌥ to reverse an arrow. Drag an annotation to move it. Double-click text or a stamp label to edit it, then press ⌘↩ to finish.\n\n⇧⌘C Copy Image   ⌘E Export   ⌘S Save\nDrag the tab at the bottom to share an image with another app.";
+"help.guide" = "%@  Drag to capture. Press Space for windows.\n%@  Capture the window under the pointer.\n%@  Edit an image from the clipboard.\n\nA Arrow   T Text   R Rectangle   U Rounded   O Ellipse\nL Line   M Pen   I Highlighter   S Stamp   N Step\nX Pixelate   B Black Out   K Crop   V Select\n\nSet the color and size for new marks at the bottom left. Select an annotation and click the ellipsis near its lower-right corner, or right-click it, to edit just that item.\n\nHold ⇧ to constrain angles or ⌥ to reverse an arrow. Drag an annotation to move it. Double-click text or a stamp label to edit it, then press ⌘↩ to finish.\n\n⇧⌘C Copy Image   ⌘E Export   ⌘S Save\nDrag the tab at the bottom to share an image with another app.";
 "⌃⌥S    Select an area" = "⌃⌥S    Select an area";
 "⌃⌥V    Edit from clipboard" = "⌃⌥V    Edit from clipboard";
 "⌃⌥W   Capture a window" = "⌃⌥W   Capture a window";

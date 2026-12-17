@@ -5,11 +5,11 @@ final class ToolStrip: FlippedView {
     var editor: Editor { canvas.editor }
     private let tools: [Tool] = [.arrow, .text, .rectangle, .pen, .stamp, .mosaic, .crop, .select]
     private var buttons = [Tool: GlyphButton]()
-    private let color = GlyphButton("", help: String(localized: "Color and Style", bundle: .sketto), size: 24)
-    private var flyout: NSView?
-    private weak var originButton: NSView?
-    private var pinned = false
-    private var paletteGroup: Tool?
+    let color = GlyphButton("", help: String(localized: "Color", bundle: .sketto), size: 23)
+    let size = GlyphButton("", help: String(localized: "Tool Size", bundle: .sketto))
+    private var flyout: ToolPalette?
+    private weak var originButton: GlyphButton?
+    private var contextPoint: CGPoint?
     private var separatorY: CGFloat = 0
 
     init(canvas: CanvasView) {
@@ -17,37 +17,46 @@ final class ToolStrip: FlippedView {
         super.init(frame: .zero)
         for t in tools {
             let button = GlyphButton(t.symbol, help: t.title, size: 19)
-            button.accent = Ink.palette[0].color
-            button.useArrow = t == .arrow
             button.marker = t.sizes != nil
             button.perform = { [weak self] in self?.choose(t) }
-            button.right = button.perform
             buttons[t] = button
+        }
+        color.marker = true
+        size.marker = true
+        color.perform = { [weak self] in self?.showPalette() }
+        size.perform = { [weak self] in self?.showSizes() }
+        for button in tools.compactMap({ buttons[$0] }) + [color, size] {
+            button.accent = Ink.palette[0].color
+            button.right = button.perform
             addSubview(button)
         }
-        canvas.onCanvasPress = { [weak self] in
-            guard let self, !self.pinned else { return }
+        canvas.dismissPalette = { [weak self] force in
+            guard let self, let flyout = self.flyout, force || !flyout.pinned else { return false }
             self.hide()
+            // Clicking outside a context menu should not leave a dot or a stamp.
+            if case .mark = flyout.scope { return true }
+            return false
         }
-        color.perform = { [weak self] in self?.showPalette() }
-        addSubview(color)
+        canvas.onContext = { [weak self] mark, point in
+            guard let self else { return }
+            self.contextPoint = point
+            self.show(.mark(mark.id))
+        }
         refresh()
     }
     required init?(coder: NSCoder) { fatalError() }
 
     override func layout() {
         super.layout()
-        let spacing = floor(min(60, (bounds.height - 24) / CGFloat(tools.count + 1)))
+        let spacing = floor(min(47, (bounds.height - 28) / CGFloat(tools.count + 2)))
         let side = bounds.width - 10
-        let x = floor((bounds.width - side) / 2)
-        var y: CGFloat = 8
-        for t in tools {
-            buttons[t]?.frame = CGRect(x: x, y: y, width: side, height: spacing - 2)
-            y += spacing
+        for (i, tool) in tools.enumerated() {
+            buttons[tool]?.frame = CGRect(x: 5, y: 7 + CGFloat(i) * spacing, width: side, height: spacing - 2)
         }
-        separatorY = y + 3
-        y += 12
-        color.frame = CGRect(x: x, y: y, width: side, height: spacing - 2)
+        let y = bounds.height - 7 - spacing * 2
+        separatorY = y - 7
+        color.frame = CGRect(x: 5, y: y, width: side, height: spacing - 2)
+        size.frame = CGRect(x: 5, y: y + spacing, width: side, height: spacing - 2)
         placeFlyout()
     }
 
@@ -61,6 +70,7 @@ final class ToolStrip: FlippedView {
 
     private func actual(_ t: Tool) -> Tool {
         switch t {
+        case .arrow: return editor.direction
         case .rectangle: return editor.shape
         case .pen: return editor.sketch
         case .mosaic: return editor.mask
@@ -69,20 +79,26 @@ final class ToolStrip: FlippedView {
     }
 
     func refresh() {
+        let style = editor.style
         for (group, button) in buttons {
             let t = actual(group)
-            let style = editor.displayStyle(for: t)
             button.glyph = t == .stamp ? style.stamp.symbol : t.symbol
+            button.useArrow = t == .arrow
+            button.doubleHeaded = style.doubleHeaded == true
+            button.tint = t == .stamp ? style.stampColor.color : nil
             button.active = editor.tool.group == group
-            button.caption = t.sizes.map { "\(Int($0.size(for: style.width).rounded())) px" }
             let help = "\(t.title)  ⌥⌘\(t.key.uppercased())"
             button.toolTip = help
             button.setAccessibilityLabel(help)
-            button.setAccessibilityValue(button.caption)
         }
-        color.swatch = editor.style.ink
-        if let paletteGroup, paletteGroup != editor.tool.group { hide() }
-        else { (flyout as? ToolPalette)?.refresh() }
+        color.swatch = style.ink
+        size.showSize(editor.sizeLevel, for: editor.tool, style: style)
+        size.isEnabled = editor.canSetSize
+        size.marker = size.isEnabled
+        size.toolTip = editor.tool.sizeTitle
+        size.setAccessibilityLabel(editor.tool.sizeTitle)
+        size.setAccessibilityValue(ToolSizes.labels[editor.sizeLevel])
+        flyout?.refresh()
         needsDisplay = true
     }
 
@@ -90,40 +106,45 @@ final class ToolStrip: FlippedView {
         guard let button = buttons[group] else { return }
         canvas.endTyping()
         canvas.window?.makeFirstResponder(canvas)
-        if paletteGroup == group { hide(); return }
+        if flyout?.scope == .variants(group) { hide(); return }
         hide()
-        let tool = actual(group)
-        if editor.tool != tool || editor.selected.contains(where: { $0.tool != tool }) {
-            editor.select(tool)
-        }
-        guard button.marker else { return }
-        let palette = ToolPalette(editor: editor, group: group)
-        palette.togglePin = { [weak self] in
-            guard let self else { return false }
-            pinned.toggle()
-            return pinned
-        }
-        show(palette, from: button)
-        paletteGroup = group
+        editor.select(actual(group))
+        if button.marker { show(.variants(group), from: button) }
+    }
+
+    func showPalette() {
+        canvas.endTyping()
+        if flyout?.scope == .color { hide() }
+        else { show(.color, from: color) }
+    }
+
+    func showSizes() {
+        canvas.endTyping()
+        if flyout?.scope == .size || !editor.canSetSize { hide() }
+        else { show(.size, from: size) }
     }
 
     func hide() {
         flyout?.removeFromSuperview()
         flyout = nil
         originButton = nil
-        pinned = false
-        paletteGroup = nil
+        canvas.selectionButton.menuOpen = false
+        color.active = false
+        size.active = false
     }
-    private func show(_ view: NSView, from anchor: NSView) {
+
+    private func show(_ scope: ToolPalette.Scope, from anchor: GlyphButton? = nil) {
         hide()
         guard let root = superview else { return }
-        // Keep the controls in the editor window. A transient popover can consume
-        // the mouseDown that should start the next stroke on the canvas.
+        // An in-window panel lets the next canvas press start a stroke.
+        let view = ToolPalette(editor: editor, scope: scope)
+        view.dismiss = { [weak self] in self?.hide() }
+        view.reposition = { [weak self] in self?.placeFlyout() }
         view.wantsLayer = true
         view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
         view.layer?.borderColor = NSColor.separatorColor.cgColor
         view.layer?.borderWidth = 0.5
-        view.layer?.cornerRadius = 10
+        view.layer?.cornerRadius = 11
         view.layer?.shadowColor = NSColor.black.cgColor
         view.layer?.shadowOpacity = 0.2
         view.layer?.shadowRadius = 8
@@ -132,78 +153,55 @@ final class ToolStrip: FlippedView {
         root.addSubview(view, positioned: .above, relativeTo: nil)
         originButton = anchor
         flyout = view
+        if case .mark = scope { canvas.selectionButton.menuOpen = true }
+        color.active = scope == .color
+        size.active = scope == .size
         placeFlyout()
         canvas.window?.makeFirstResponder(canvas)
     }
 
-    func placeFlyout() {
-        guard let view = flyout, let anchor = originButton, let root = superview else { return }
-        let box = anchor.convert(anchor.bounds, to: root)
-        let top = max(frame.minY + 4, min(box.midY - view.frame.height / 2, frame.maxY - view.frame.height - 4))
-        view.setFrameOrigin(CGPoint(x: frame.maxX + 5, y: floor(top)))
+    private func selectionMenuFrame(anchor: CGRect, box: CGRect, size: CGSize, area: CGRect) -> CGRect {
+        let w = size.width, h = size.height
+        let limits = CGRect(origin: area.origin, size: CGSize(width: max(0, area.width - w), height: max(0, area.height - h)))
+        let options = [
+            CGPoint(x: anchor.maxX, y: anchor.midY - h / 2),
+            CGPoint(x: anchor.minX - w, y: max(box.maxY, anchor.maxY)),
+            CGPoint(x: anchor.minX - w, y: min(box.minY, anchor.minY) - h),
+            CGPoint(x: box.minX - w, y: anchor.midY - h / 2),
+            CGPoint(x: anchor.minX - w, y: anchor.midY - h / 2)
+        ].map { CGRect(origin: $0.clamped(to: limits), size: size) }
+        let clear = options.filter { !$0.intersects(anchor) }
+        return clear.first { !$0.intersects(box) } ?? clear.last ?? options[0]
     }
 
-    func showPalette() {
-        canvas.endTyping()
-        let view = FlippedView(frame: CGRect(x: 0, y: 0, width: 252, height: 214))
-        view.put(label(String(localized: "Color", bundle: .sketto), weight: .semibold), 13, 9, 180, 20)
-        let names = [
-            String(localized: "Pink", bundle: .sketto),
-            String(localized: "Red", bundle: .sketto),
-            String(localized: "Orange", bundle: .sketto),
-            String(localized: "Yellow", bundle: .sketto),
-            String(localized: "Green", bundle: .sketto),
-            String(localized: "Light Blue", bundle: .sketto),
-            String(localized: "Blue", bundle: .sketto),
-            String(localized: "Purple", bundle: .sketto),
-            String(localized: "Black", bundle: .sketto),
-            String(localized: "Gray", bundle: .sketto),
-            String(localized: "White", bundle: .sketto)]
-        for (i, ink) in Ink.palette.enumerated() {
-            let item = GlyphButton("", help: names[i], size: 21) { [weak self] in
-                self?.editor.setStyle { $0.ink = ink }
-                self?.hide()
+    func placeFlyout() {
+        guard let view = flyout, let root = superview else { return }
+        let w = view.frame.width, h = view.frame.height
+        let left = frame.maxX + 5, right = root.bounds.maxX - w - 5
+        let top = frame.minY + 4, bottom = frame.maxY - h - 4
+        var x = left, y = top
+        if let anchor = originButton {
+            y = anchor.convert(anchor.bounds, to: root).midY - h / 2
+        } else if let mark = editor.single {
+            let box = canvas.convert(canvas.rect(mark.outerBounds), to: root).outset(12)
+            let button = canvas.selectionButton
+            let point = canvas.convert(contextPoint ?? button.frame.center, to: root)
+            if contextPoint == nil && !button.isHidden {
+                let anchor = button.convert(button.bounds, to: root).outset(5)
+                let area = CGRect(x: left, y: top, width: right + w - left, height: bottom + h - top)
+                let frame = selectionMenuFrame(anchor: anchor, box: box, size: view.frame.size, area: area)
+                view.setFrameOrigin(frame.origin)
+                return
             }
-            item.swatch = ink
-            item.active = editor.style.ink == ink
-            view.put(item, 9 + CGFloat(i % 6) * 34, 33 + CGFloat(i / 6) * 34, 33, 33)
+            y = point.y - h * 0.6
+            if box.maxX <= right { x = box.maxX }
+            else if box.minX - w >= left { x = box.minX - w }
+            else {
+                x = point.x + 10 <= right ? point.x + 10 : point.x - w - 10
+                if box.minY - h >= top { y = box.minY - h }
+                else if box.maxY <= bottom { y = box.maxY }
+            }
         }
-        let well = NSColorWell(frame: .zero)
-        well.colorWellStyle = .minimal
-        well.color = editor.style.ink.color
-        well.target = self
-        well.action = #selector(customColor)
-        well.toolTip = String(localized: "Custom color", bundle: .sketto)
-        view.put(well, 183, 72, 25, 24)
-        let outline = NSButton(checkboxWithTitle: String(localized: "White outline", bundle: .sketto), target: self, action: #selector(toggleOutline))
-        outline.state = editor.style.outline ? .on : .off
-        view.put(outline, 13, 109, 122, 24)
-        let fill = NSButton(checkboxWithTitle: String(localized: "Fill", bundle: .sketto), target: self, action: #selector(toggleFill))
-        fill.state = editor.style.fill ? .on : .off
-        view.put(fill, 144, 109, 103, 24)
-        view.put(label(String(localized: "Font", bundle: .sketto), weight: .semibold), 13, 145, 180, 20)
-        let fonts = NSPopUpButton(frame: .zero)
-        fonts.addItem(withTitle: String(localized: "System Bold", bundle: .sketto))
-        fonts.lastItem?.representedObject = ""
-        let manager = NSFontManager.shared
-        for family in manager.availableFontFamilies.sorted() {
-            guard let font = manager.font(withFamily: family, traits: [], weight: 5, size: 14) else { continue }
-            fonts.addItem(withTitle: family)
-            fonts.lastItem?.representedObject = font.fontName
-            if editor.style.fontName == font.fontName { fonts.select(fonts.lastItem) }
-        }
-        fonts.target = self
-        fonts.action = #selector(changeTypeface)
-        view.put(fonts, 10, 172, 232, 30)
-        show(view, from: color)
-    }
-    @objc private func customColor(_ sender: NSColorWell) { editor.setStyle { $0.ink = Ink(sender.color) } }
-    @objc private func toggleOutline(_ sender: NSButton) {
-        if (editor.single?.tool ?? editor.tool) == .text { editor.setTextOutline(sender.state == .on) }
-        else { editor.setStyle { $0.outline = sender.state == .on } }
-    }
-    @objc private func toggleFill(_ sender: NSButton) { editor.setStyle { $0.fill = sender.state == .on } }
-    @objc private func changeTypeface(_ sender: NSPopUpButton) {
-        editor.setStyle { $0.fontName = sender.selectedItem?.representedObject as? String ?? "" }
+        view.setFrameOrigin(CGPoint(x: floor(max(left, min(right, x))), y: floor(max(top, min(bottom, y)))))
     }
 }

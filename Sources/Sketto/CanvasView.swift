@@ -8,27 +8,35 @@ final class CanvasView: NSView {
     }
     enum Zoom { case fit, width, manual(CGFloat) }
     let editor: Editor
-    var gesture: Gesture?
+    let selectionButton = SelectionButton()
+    var gesture: Gesture? { didSet { updateSelectionButton() } }
     var initial: Document?
     var origin = CGPoint.zero
     var draft: Mark?
     var marquee: CGRect?
     var expansion: CGRect?
-    var holdingSpace = false
+    var holdingSpace = false { didSet { updateSelectionButton() } }
     var zoomMode = Zoom.fit
     private(set) var zoom: CGFloat = 1
     private(set) var imageRect: CGRect = .zero
     var onDrop: ((NSPasteboard) -> Void)?
     var onZoom: (() -> Void)?
-    var onCanvasPress: (() -> Void)?
+    var onContext: ((Mark, CGPoint?) -> Void)?
+    var dismissPalette: ((_ force: Bool) -> Bool)?
     var inline: InlineTextView?
     var editingMark: Mark?
     private var cache: (paper: Paper, marks: [Mark], image: CGImage)?
-    private var dropping = false
+    private var dropping = false { didSet { updateSelectionButton() } }
 
     init(editor: Editor) {
         self.editor = editor
         super.init(frame: .zero)
+        selectionButton.perform = { [weak self] in
+            guard let self, !selectionButton.isHidden, let mark = editor.single else { return }
+            if dismissPalette?(true) == true { return }
+            onContext?(mark, nil)
+        }
+        addSubview(selectionButton)
         registerForDraggedTypes(Clipboard.types)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -74,6 +82,7 @@ final class CanvasView: NSView {
             let requested = anchor == nil && mode != nil ? next.rect.center - viewport.size.rect.center : point(position) - offset
             scrollTo(requested)
             placeInline()
+            updateSelectionButton()
             window?.invalidateCursorRects(for: self)
             needsDisplay = true
             onZoom?()
@@ -120,8 +129,18 @@ final class CanvasView: NSView {
         }
     }
 
+    func updateSelectionButton() {
+        guard gesture == nil, !holdingSpace, !dropping, inline == nil,
+              editor.crop == nil, let mark = editor.single else {
+            selectionButton.isHidden = true
+            return
+        }
+        selectionButton.place(by: rect(mark.outerBounds), handles: mark.handles(at: zoom).map(point), in: visibleRect)
+    }
+
     func refresh() {
         adjustSize()
+        updateSelectionButton()
         window?.invalidateCursorRects(for: self)
         needsDisplay = true
     }

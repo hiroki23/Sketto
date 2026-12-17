@@ -105,14 +105,9 @@ extension AppDelegate {
         }
         tools.line()
         let thickness = tools.sub(String(localized: "Tool Size", bundle: .sketto))
-        for (i, name) in [
-            String(localized: "Smallest", bundle: .sketto),
-            String(localized: "Small", bundle: .sketto),
-            String(localized: "Medium", bundle: .sketto),
-            String(localized: "Large", bundle: .sketto),
-            String(localized: "Largest", bundle: .sketto)].enumerated() {
+        for (i, name) in ToolSizes.labels.enumerated() {
             thickness.edit(name, String(i + 1), option, when: { $0.editor.canSetSize }) { window in
-                window.canvas.endTyping()
+                window.prepare()
                 window.editor.setSize(i)
             }
         }
@@ -204,6 +199,8 @@ extension AppDelegate {
         A Arrow   T Text   R Rectangle   U Rounded   O Ellipse
         L Line   M Pen   I Highlighter   S Stamp   N Step
         X Pixelate   B Black Out   K Crop   V Select
+
+        Set the color and size for new marks at the bottom left. Right-click an annotation to edit just that item.
 
         Hold ⇧ to constrain angles or ⌥ to reverse an arrow. Drag an annotation to move it. Double-click text or a stamp label to edit it, then press ⌘↩ to finish.
 
