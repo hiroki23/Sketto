@@ -60,6 +60,10 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         header.paste.perform = { [weak self] in self?.app.receive(.general) }
         header.snap.perform = { [weak self] in self?.app.capture(.region) }
         header.modes.perform = { [weak self] in self?.modeMenu() }
+        header.pin.perform = { [weak self] in
+            guard let self else { return }
+            self.app.pins.pin(self)
+        }
         header.copy.perform = { [weak self] in self?.copy(full: true) }
         header.save.perform = { [weak self] in self?.export() }
         header.share.perform = { [weak self] in self?.share() }
@@ -82,7 +86,10 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         pages.filter.action = #selector(filterPages)
     }
 
-    func windowDidBecomeKey(_ notification: Notification) { workspace.tools.refresh() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        app.pins.didShow(self)
+        workspace.tools.refresh()
+    }
 
     func changed() {
         window?.isDocumentEdited = editor.timeline.dirty

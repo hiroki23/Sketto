@@ -26,7 +26,10 @@ final class CaptureManager {
         camera?.cancel()
     }
 
-    func start(_ mode: CaptureMode, delayedPointer: Bool = false) {
+    // The destination belongs to this request, even if it is cancelled or another
+    // shortcut is pressed while the selection overlay is up.
+    func start(_ mode: CaptureMode, delayedPointer: Bool = false,
+               destination: ((CGImage, CGRect?) -> Void)? = nil) {
         guard task == nil else { NSSound.beep(); return }
         let point = CaptureSource.cursor
         let wasActive = NSApp.isActive
@@ -40,6 +43,7 @@ final class CaptureManager {
             }
             do {
                 let image: CGImage
+                var bounds: CGRect?
                 if mode == .camera {
                     NSApp.activate(ignoringOtherApps: true)
                     let camera = Camera()
@@ -52,16 +56,20 @@ final class CaptureManager {
                     }
                     if delayedPointer {
                         try await self.countdown(seconds: 2)
-                        image = try await self.capture(.pointer, at: CaptureSource.cursor)
+                        (image, bounds) = try await self.capture(.pointer, at: CaptureSource.cursor)
                     } else {
                         if mode == .menu && wasActive { NSApp.hide(nil) }
                         if mode != .pointer { try await Task.sleep(nanoseconds: 135_000_000) }
-                        image = try await self.capture(mode, at: point)
+                        (image, bounds) = try await self.capture(mode, at: point)
                     }
                 }
                 try Task.checkCancellation()
-                NSApp.unhide(nil)
-                self.onImage?(image)
+                if let destination {
+                    destination(image, bounds)
+                } else {
+                    NSApp.unhide(nil)
+                    self.onImage?(image)
+                }
             } catch {
                 if wasActive { NSApp.unhide(nil); NSApp.activate(ignoringOtherApps: true) }
                 if error is CancellationError { return }
@@ -72,18 +80,23 @@ final class CaptureManager {
         }
     }
 
-    private func capture(_ mode: CaptureMode, at point: CGPoint) async throws -> CGImage {
+    // Bounds use global screen points (top-left origin), independently of bitmap scale.
+    private func capture(_ mode: CaptureMode, at point: CGPoint) async throws -> (CGImage, CGRect?) {
         if mode == .menu { try await countdown() }
         if mode == .repeatRegion {
             guard let previous else { throw SkettoError.message(String(localized: "Capture an area first.", bundle: .sketto)) }
-            return try await recapture(previous)
+            return (try await recapture(previous), nil)
         }
         let source = try await CaptureSource.available()
         let cursor = UserDefaults.standard.bool(forKey: "showPointer")
         try Task.checkCancellation()
         switch mode {
-        case .pointer: return try await source.window(source.under(point))
-        case .display: return try await source.freeze(source.display(at: point), cursor: cursor).image
+        case .pointer:
+            let target = source.under(point)
+            return (try await source.window(target), target?.frame)
+        case .display:
+            let screen = try await source.freeze(source.display(at: point), cursor: cursor)
+            return (screen.image, screen.frame)
         default: break
         }
         var frozen = [FrozenScreen]()
@@ -108,20 +121,21 @@ final class CaptureManager {
                 result = try await recapture(region)
             } else { result = try frame.image(in: region) }
             previous = region
-            return result
+            return (result, region.rect.offsetBy(dx: frame.frame.minX, dy: frame.frame.minY))
         case .window(let candidate):
             if mode == .timer {
                 frozen.removeAll()
                 if NSApp.isActive { NSApp.hide(nil) }
                 try await countdown()
                 let latest = try await CaptureSource.available()
-                return try await latest.window(latest.candidates.first { $0.id == candidate.id && $0.owner == candidate.owner })
+                let target = latest.candidates.first { $0.id == candidate.id && $0.owner == candidate.owner }
+                return (try await latest.window(target), target?.frame)
             }
             if mode == .menu, let screen = frozen.first(where: { $0.frame.contains(candidate.frame) }) {
                 let local = candidate.frame.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
-                return try screen.image(in: CaptureRegion(display: screen.id, rect: local))
+                return (try screen.image(in: CaptureRegion(display: screen.id, rect: local)), candidate.frame)
             }
-            return try await source.window(candidate)
+            return (try await source.window(candidate), candidate.frame)
         }
     }
 

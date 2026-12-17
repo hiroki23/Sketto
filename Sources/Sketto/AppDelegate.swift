@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let captures = CaptureManager()
     let hotkeys = Hotkeys()
+    lazy var pins = PinController(app: self)
     private var status: NSStatusItem?
     private var editors: [EditorWindow] = []
     private var nextOrigin = CGPoint.zero
@@ -46,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .clipboard: self?.receive(.general)
             case .repeatRegion: self?.capture(.repeatRegion)
             case .display: self?.capture(.display)
+            case .pinArea: self?.pins.capture()
+            case .pinClipboard: self?.pins.paste()
+            case .togglePins: self?.pins.toggleVisibility()
             }
         }
         if !isPreview { hotkeys.start() }
@@ -59,8 +63,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows {
-            if let editor = editors.last { editor.focus() }
+        let available = editors.filter { !pins.isPinned($0) }
+        if !hasVisibleWindows || (pins.hasPins && !available.contains { $0.window?.isVisible == true }) {
+            if let editor = available.last { editor.focus() }
             else { blank() }
         }
         return true
@@ -74,6 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateNow
     }
     func applicationWillTerminate(_ notification: Notification) {
+        pins.removeAll()
         captures.cancel()
         hotkeys.stop()
         Delivery.removeStagedFiles()
@@ -93,8 +99,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func present(_ document: Document, title: String, url: URL? = nil, fresh: Bool = false) {
-        let empty = editors.first { $0.isUnused && $0.window?.attachedSheet == nil }
+    @discardableResult
+    func present(_ document: Document, title: String, url: URL? = nil, fresh: Bool = false) -> EditorWindow {
+        let empty = editors.first { $0.isUnused && $0.window?.attachedSheet == nil && !pins.isPinned($0) }
         let oldFrame = !fresh ? empty?.window?.frame : nil
         if !fresh { empty?.window?.close() }
         let editor = EditorWindow(app: self, document: document, title: title, url: url, fresh: fresh)
@@ -110,11 +117,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         editors.append(editor)
         NSApp.activate(ignoringOtherApps: true)
         editor.focus()
+        return editor
     }
 
     func closed(_ editor: EditorWindow) {
+        pins.closed(editor)
         editors.removeAll { $0 === editor }
         if editors.isEmpty { nextOrigin = .zero }
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        pins.fitToScreens()
     }
 
     func capture(_ mode: CaptureMode) {

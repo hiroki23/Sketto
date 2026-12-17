@@ -131,7 +131,9 @@ import Testing
     #expect(pointer.label == "⌃⌥W")
     let current = KeyboardLayout.current()
     let codes = ShortcutAction.allCases.compactMap(\.standard).map { current.code(for: $0) }
-    #expect(Set(codes).count == 3)
+    #expect(Set(codes).count == 5)
+    #expect(ShortcutAction.pinArea.standard?.label == "⌃⌥F")
+    #expect(ShortcutAction.pinClipboard.standard?.label == "⌃⌥P")
 }
 
 @Test @MainActor func toolKeysDoNotAffectDrawingHistory() throws {

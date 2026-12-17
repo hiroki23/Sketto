@@ -27,11 +27,11 @@ private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
     w.appearance = NSAppearance(named: .aqua)
     defer { w.close() }
     let controls = try snapshot(of: #require(w.contentView))
-    let size = CGSize(width: 1680, height: 1020)
+    let size = CGSize(width: 1680, height: CGFloat(controls.height) + 116)
     let screen = try Drawing.bitmap(size) { g in
         g.setFillColor(Ink(0xEFF3FA).color.cgColor)
         g.fill(size.rect)
-        let box = CGRect(x: 630, y: 58, width: 992, height: 904)
+        let box = CGRect(origin: CGPoint(x: 630, y: 58), size: controls.pixelSize)
         let border = CGPath(roundedRect: box, cornerWidth: 28, cornerHeight: 28, transform: nil)
         g.withState {
             g.setShadow(offset: CGSize(width: 0, height: -7), blur: 32, color: Ink(0x19304A).color.withAlphaComponent(0.18).cgColor)
@@ -79,6 +79,8 @@ private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
     text(String(localized: "⌃⌥S    Select an area", bundle: .sketto), y: 716, width: 5.5)
     text(String(localized: "⌃⌥W   Capture a window", bundle: .sketto), y: 783, width: 5.5)
     text(String(localized: "⌃⌥V    Edit from clipboard", bundle: .sketto), y: 850, width: 5.5)
+    text(String(localized: "⌃⌥F    Capture and pin", bundle: .sketto), y: 917, width: 5.5)
+    text(String(localized: "⌃⌥P    Pin from clipboard", bundle: .sketto), y: 984, width: 5.5)
     let document = Document(Sheet(paper: Paper(screen), marks: marks))
     let sample = directory.appendingPathComponent("Shortcuts.skt")
     try Files.export(document, format: .skt).write(to: sample, options: .atomic)

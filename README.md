@@ -61,6 +61,8 @@ While Sketto is running, the following shortcuts work from other apps.
 | `⌃⌥W` | Capture the window under the pointer, including a floating image from another app. |
 | `⌃⌥V` | Open a copied image or PDF. This preserves the resolution provided by the source app. |
 | `⌃⌥S` | Drag to capture an area. Press Space to switch to window selection or Esc to cancel. |
+| `⌃⌥F` | Capture an area or window and pin it over other apps. |
+| `⌃⌥P` | Pin an image from the clipboard. |
 
 Window capture includes visible window controls. To capture just the image, copy it or select an area.
 
@@ -68,6 +70,17 @@ Window capture includes visible window controls. To capture just the image, copy
 - The Capture dropdown and menu bar icon offer timed capture, menu capture, and camera input. Choosing **Capture Window Under Pointer** from a menu gives you two seconds to move the pointer.
 - Open files with `⌘O`, drag them onto the canvas, or use **Open With** in Finder. Apps that support macOS Services can send a selection to **Services → Edit in Sketto**.
 - Closing the last window keeps the menu bar icon available. Quit with `⌘Q`.
+
+## Pin an image
+
+Choose **Capture → Capture and Pin** to keep a screenshot in view while you work. Sketto excludes its own pins from new captures. To pin the current editor page, click the pin beside Copy Image or press `⌥⌘P`.
+
+- Drag a pin to move it, pinch to zoom, or scroll over it to adjust opacity. Hover for controls. Right-click for more options, including **Save PNG**, position locking and display across Spaces.
+- Double-click a pin to edit it. Pin it again to return to its previous position. Sketto keeps the document and undo history while you switch views.
+- Click a pin to use `⌘C` to copy, `⌘S` to save a PNG or Esc to close. Copy and PNG export include annotations at full resolution, regardless of the pin’s size or opacity.
+- **Click Through** lets you interact with the app underneath. Choose **Capture → Turn Off Click Through for All Pins** to regain control. The Capture menu also lets you show or hide all pins. You can assign a shortcut for this in Settings.
+
+Pins are temporary. Closing an unedited capture or quitting Sketto removes it. Save an editable document from the editor to keep annotations for later.
 
 ## Annotate
 

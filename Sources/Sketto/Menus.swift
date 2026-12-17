@@ -83,6 +83,9 @@ extension AppDelegate {
             zoom.edit("\(number)%") { $0.canvas.adjustSize(.manual(CGFloat(number) / 100)) }
         }
         view.line()
+        view.edit(String(localized: "Pin Image", bundle: .sketto), "p", option, when: { $0.editor.crop == nil }) {
+            $0.app.pins.pin($0)
+        }
         view.edit(String(localized: "Previous Page", bundle: .sketto), "[", shifted, when: { $0.editor.document.pages.count > 1 }) { $0.stepPage(forward: false) }
         view.edit(String(localized: "Next Page", bundle: .sketto), "]", shifted, when: { $0.editor.document.pages.count > 1 }) { $0.stepPage(forward: true) }
         view.standard(String(localized: "Enter Full Screen", bundle: .sketto), "f", #selector(NSWindow.toggleFullScreen(_:)), [.command, .control])
@@ -150,7 +153,9 @@ extension AppDelegate {
         menu.line()
         let clipboard = menu.pick(String(localized: "Edit from Clipboard", bundle: .sketto), icon: "doc.on.clipboard") { [weak self] in self?.receive(.general) }
         clipboard.representedObject = ShortcutAction.clipboard
+        pins.addCommands(to: menu)
         if toolbar {
+            menu.line()
             menu.pick(String(localized: "Open Image or PDF…", bundle: .sketto), icon: "folder") { [weak self] in self?.openFiles() }
             menu.pick(String(localized: "New Canvas…", bundle: .sketto), icon: "square.and.pencil") { [weak self] in self?.blankCustom() }
         }

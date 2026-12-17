@@ -14,7 +14,8 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
 
     init(hotkeys: Hotkeys) {
         self.hotkeys = hotkeys
-        let frame = CGRect(x: 0, y: 0, width: 496, height: 452)
+        let shortcutsBottom = 81 + CGFloat(ShortcutAction.allCases.count * 36)
+        let frame = CGRect(x: 0, y: 0, width: 496, height: shortcutsBottom + 191)
         let w = NSWindow(contentRect: frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: w)
         w.isReleasedWhenClosed = false
@@ -40,18 +41,18 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             }
             clear[a] = root.put(remove, 435, y, 30, 30)
         }
-        root.put(hint, 28, 266, 440, 22)
+        root.put(hint, 28, shortcutsBottom + 5, 440, 22)
         let reset = ActionButton(String(localized: "Reset Defaults", bundle: .sketto)) { [weak self] in
             self?.stopRecording()
             self?.hotkeys.reset()
             self?.refresh()
         }
-        root.put(reset, 320, 293, 146, 31)
+        root.put(reset, 320, shortcutsBottom + 32, 146, 31)
         let line = NSBox()
         line.boxType = .separator
-        root.put(line, 24, 333, 448, 1)
-        root.put(label(String(localized: "Capture", bundle: .sketto), size: 14, weight: .semibold), 25, 345, 110, 24)
-        root.put(label(String(localized: "Timer delay", bundle: .sketto), size: 13), 28, 379, 190, 24)
+        root.put(line, 24, shortcutsBottom + 72, 448, 1)
+        root.put(label(String(localized: "Capture", bundle: .sketto), size: 14, weight: .semibold), 25, shortcutsBottom + 84, 110, 24)
+        root.put(label(String(localized: "Timer delay", bundle: .sketto), size: 13), 28, shortcutsBottom + 118, 190, 24)
         seconds.addItems(withTitles: [
             String(localized: "3 seconds", bundle: .sketto),
             String(localized: "5 seconds", bundle: .sketto),
@@ -59,11 +60,11 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         seconds.selectItem(at: [3, 5, 10].firstIndex(of: UserDefaults.standard.integer(forKey: "timerSeconds")) ?? 1)
         seconds.target = self
         seconds.action = #selector(setTimer)
-        root.put(seconds, 346, 372, 118, 30)
+        root.put(seconds, 346, shortcutsBottom + 111, 118, 30)
         cursor.state = UserDefaults.standard.bool(forKey: "showPointer") ? .on : .off
         cursor.target = self
         cursor.action = #selector(toggleCursor)
-        root.put(cursor, 25, 407, 445, 25)
+        root.put(cursor, 25, shortcutsBottom + 146, 445, 25)
         refresh()
         w.center()
     }

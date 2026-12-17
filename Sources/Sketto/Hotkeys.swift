@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 
 enum ShortcutAction: UInt32, CaseIterable {
     case region = 1, pointer, clipboard, repeatRegion, display
+    case pinArea, pinClipboard, togglePins
     var name: String {
         switch self {
         case .region: return String(localized: "Capture Area", bundle: .sketto)
@@ -10,6 +11,9 @@ enum ShortcutAction: UInt32, CaseIterable {
         case .clipboard: return String(localized: "Edit from Clipboard", bundle: .sketto)
         case .repeatRegion: return String(localized: "Capture Last Area", bundle: .sketto)
         case .display: return String(localized: "Capture Entire Screen", bundle: .sketto)
+        case .pinArea: return String(localized: "Capture and Pin", bundle: .sketto)
+        case .pinClipboard: return String(localized: "Pin from Clipboard", bundle: .sketto)
+        case .togglePins: return String(localized: "Show/Hide All Pins", bundle: .sketto)
         }
     }
     var standard: Shortcut? {
@@ -17,6 +21,8 @@ enum ShortcutAction: UInt32, CaseIterable {
         case .region: return Shortcut(kVK_ANSI_S, "S")
         case .pointer: return Shortcut(kVK_ANSI_W, "W")
         case .clipboard: return Shortcut(kVK_ANSI_V, "V")
+        case .pinArea: return Shortcut(kVK_ANSI_F, "F")
+        case .pinClipboard: return Shortcut(kVK_ANSI_P, "P")
         default: return nil
         }
     }
