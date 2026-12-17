@@ -153,6 +153,34 @@ private final class CanvasFixture {
     }
 }
 
+@Test @MainActor func colorFollowsToolChangesWhileSizesStayIndependent() throws {
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let doc = Document(try Sheet.blank())
+    let editor = Editor(doc, defaults: defaults)
+    let red = Ink(0xFF0000)
+    let blue = Ink(0x0055AA)
+
+    editor.select(.pen)
+    editor.setSize(0)
+    editor.setStyle { $0.ink = red }
+    editor.select(.highlighter)
+    #expect(editor.start(.zero).style.ink == red)
+    editor.setSize(3)
+    editor.setStyle { $0.ink = blue }
+
+    for session in [editor, Editor(doc, defaults: defaults)] {
+        for tool in [Tool.arrow, .text, .rectangle, .rounded, .ellipse, .line, .pen, .highlighter] {
+            session.select(tool)
+            let mark = session.start(.zero)
+            #expect(mark.style.ink == blue)
+            if tool == .pen { #expect(mark.stroke == 1) }
+            if tool == .highlighter { #expect(abs(mark.stroke - 24) < 0.001) }
+        }
+    }
+}
+
 @Test @MainActor func paletteKeepsSubtoolsAndFirstStroke() throws {
     let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: domain))

@@ -74,7 +74,7 @@ Click a tool on the left or press its letter while the canvas has focus. The Too
 
 - Click an existing annotation to move it. Hold ⌘ while dragging to draw over it.
 - Each tool remembers its own size across launches. Pen widths are 1, 2, 4, 7, and 12 px. The highlighter and each shape keep separate settings. Press `⌥⌘1` through `⌥⌘5` to resize the selection or set the current tool size.
-- Choose a white outline or plain text in the text palette. The bottom-left color button opens color, fill, outline, and font options.
+- Choose a white outline or plain text in the text palette. Arrows, shapes, text, the pen, and the highlighter share one color. Change it with the bottom-left color button, which also opens fill, outline, and font options.
 - Nudge a selection with the arrow keys. Use `⌘D` to duplicate, Delete to remove, `⌘Z` to undo, and `⇧⌘Z` to redo.
 - Press `⌘0` to fit the window or `⌘1` for actual size. Pinch to zoom, hold Space to pan, or drag the triangles outside the canvas to add margins.
 - Use the Image menu to rotate or flip the page.
