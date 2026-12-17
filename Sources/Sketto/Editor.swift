@@ -17,12 +17,21 @@ final class Editor {
     }
 
     private(set) var tool = Tool.arrow
+    private(set) var direction = Tool.arrow
     private(set) var shape = Tool.rectangle
     private(set) var sketch = Tool.pen
     private(set) var mask = Tool.mosaic
     private var previous = Tool.arrow
-    private var paint: Paint
-    var style: Paint { selected.first?.style ?? styleForNewMark(tool) }
+    private var paint: Paint {
+        guard let data = defaults.data(forKey: "paint"),
+              let value = try? JSONDecoder().decode(Paint.self, from: data) else { return Paint() }
+        return value
+    }
+    var style: Paint { styleForNewMark(tool) }
+    var sizeLevel: Int {
+        guard let level = defaults.object(forKey: "sizeLevel") as? Int, (0..<5).contains(level) else { return 2 }
+        return level
+    }
     var crop: CGRect?
     var selection: Set<UUID> = []
     var selected: [Mark] { marks.filter { selection.contains($0.id) } }
@@ -34,9 +43,6 @@ final class Editor {
     init(_ document: Document, defaults: UserDefaults = .standard) {
         timeline = Timeline(document)
         self.defaults = defaults
-        if let data = defaults.data(forKey: "paint"), let stored = try? JSONDecoder().decode(Paint.self, from: data) {
-            paint = stored
-        } else { paint = Paint() }
     }
 
     func update() { onChange?() }
@@ -44,6 +50,7 @@ final class Editor {
     func select(_ tool: Tool) {
         if self.tool != .crop { previous = self.tool }
         self.tool = tool
+        if tool.hasEnds { direction = tool }
         if tool.group == .rectangle { shape = tool }
         if tool.isSketch { sketch = tool }
         if tool.isMask { mask = tool }
@@ -61,72 +68,45 @@ final class Editor {
 
     func styleForNewMark(_ tool: Tool) -> Paint {
         var result = paint
-        if let sizes = tool.sizes {
-            let px = defaults.integer(forKey: "size.\(tool.rawValue)")
-            result.width = sizes.width(at: sizes.pixels.firstIndex(of: px) ?? sizes.defaultIndex)
-        }
-        if tool == .text { result.outline = defaults.object(forKey: "textOutline") as? Bool ?? paint.outline }
+        if let sizes = tool.sizes { result.width = sizes.width(at: sizeLevel) }
+        if tool == .text { result.outline = defaults.object(forKey: "textOutline") as? Bool ?? result.outline }
         return result
     }
 
-    func displayStyle(for tool: Tool) -> Paint {
-        if let mark = single, mark.tool == tool { return mark.style }
-        return styleForNewMark(tool)
-    }
-
+    // Toolbar changes only affect future marks. Drawing automatically selects
+    // the new mark, so selection alone cannot imply a request to restyle it.
     func setTextOutline(_ enabled: Bool) {
         defaults.set(enabled, forKey: "textOutline")
-        let before = document
-        for i in marks.indices where selection.contains(marks[i].id) && marks[i].tool == .text {
-            marks[i].style.outline = enabled
-        }
-        finish(before, String(localized: "Change Style", bundle: .sketto))
+        update()
     }
 
-    var canSetSize: Bool {
-        selection.isEmpty ? tool.sizes != nil : selected.contains { $0.tool.sizes != nil }
-    }
+    var canSetSize: Bool { tool.sizes != nil }
 
-    func setSize(_ index: Int, for target: Tool? = nil) {
-        let before = document
-        if selection.isEmpty || target != nil {
-            let chosen = target ?? tool
-            guard let scale = chosen.sizes, scale.pixels.indices.contains(index) else { return }
-            defaults.set(scale.pixels[index], forKey: "size.\(chosen.rawValue)")
-        }
-        if !selection.isEmpty {
-            var updated = marks
-            for i in updated.indices where selection.contains(updated[i].id) {
-                let chosen = updated[i].tool
-                guard target == nil || target == chosen, let scale = chosen.sizes,
-                      scale.pixels.indices.contains(index) else { continue }
-                updated[i].style.width = scale.width(at: index)
-                if target == nil { defaults.set(scale.pixels[index], forKey: "size.\(chosen.rawValue)") }
-            }
-            marks = updated
-        }
-        finish(before, String(localized: "Change Size", bundle: .sketto))
+    func setSize(_ index: Int) {
+        guard tool.sizes?.pixels.indices.contains(index) == true else { return }
+        defaults.set(index, forKey: "sizeLevel")
+        update()
     }
 
     func setStyle(_ body: (inout Paint) -> Void) {
+        var paint = self.paint
         body(&paint)
         if let data = try? JSONEncoder().encode(paint) { defaults.set(data, forKey: "paint") }
+        update()
+    }
+
+    func changeMark(_ id: UUID, name: String = String(localized: "Change Style", bundle: .sketto),
+                    _ apply: (inout Mark) -> Void) {
+        guard selection == [id], let index = marks.firstIndex(where: { $0.id == id }) else { return }
+        var mark = marks[index]
+        apply(&mark)
+        if mark.isStep {
+            if mark.stepNumber == nil { mark.stepNumber = nextStep }
+        } else { mark.stepNumber = nil }
+        guard mark.valid, mark != marks[index] else { return }
         let before = document
-        if !selection.isEmpty {
-            var number = nextStep
-            var updated = marks
-            for i in updated.indices where selection.contains(updated[i].id) {
-                body(&updated[i].style)
-                if updated[i].isStep {
-                    if updated[i].stepNumber == nil {
-                        updated[i].stepNumber = number
-                        number += 1
-                    }
-                } else { updated[i].stepNumber = nil }
-            }
-            marks = updated
-        }
-        finish(before, String(localized: "Change Style", bundle: .sketto))
+        marks[index] = mark
+        finish(before, name)
     }
 
     func finish(_ before: Document, _ name: String) {

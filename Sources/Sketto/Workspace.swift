@@ -28,7 +28,18 @@ final class Workspace: FlippedView {
         scroll.contentInsets = NSEdgeInsetsZero
         [scroll, tools, header, pages, footer].forEach { addSubview($0) }
         canvas.addSubview(welcome)
-        canvas.onZoom = { [weak self] in self?.refreshZoom() }
+        canvas.onZoom = { [weak self] in
+            self?.refreshZoom()
+            self?.tools.placeFlyout()
+        }
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(viewportChanged),
+            name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+    }
+
+    @objc private func viewportChanged(_ notification: Notification) {
+        canvas.updateSelectionButton()
+        tools.placeFlyout()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -75,10 +86,10 @@ final class Workspace: FlippedView {
         footer.dimension.toolTip = editor.tool.hint
         footer.hint.stringValue = editor.tool == .stamp && editor.style.stamp == .step
             ? String(localized: "Next step \(editor.nextStep)   Drag for a leader", bundle: .sketto) : editor.tool.hint
-        tools.refresh()
         welcome.isHidden = !isNew || editor.timeline.dirty || editor.crop != nil ||
             canvas.inline != nil || canvas.gesture != nil || !editor.marks.isEmpty
         canvas.refresh()
+        tools.refresh()
         refreshZoom()
     }
 }

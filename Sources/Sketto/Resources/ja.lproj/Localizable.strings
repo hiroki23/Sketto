@@ -66,6 +66,7 @@
 "Don’t Save" = "保存しない";
 "Drag" = "ドラッグ";
 "Drag for a leader   Double-click to label" = "ドラッグで指示線　ダブルクリックでラベル";
+"Double-headed arrow" = "両矢印";
 "Drag for a line   ⇧ Snap angle" = "ドラッグで線　⇧ 角度を固定";
 "Drag for an arrow   ⇧ Snap   ⌥ Reverse" = "ドラッグで矢印　⇧ 角度を固定　⌥ 向きを反転";
 "Drag or export image" = "画像をドラッグまたは書き出し";
@@ -80,6 +81,7 @@
 "Drop an image or PDF" = "画像またはPDFをドロップ";
 "Duplicate" = "複製";
 "Edit" = "編集";
+"Edit (right-click)" = "編集（右クリック）";
 "Edit from Clipboard" = "クリップボードから編集";
 "Edit from Clipboard  ⌘V" = "クリップボードから編集　⌘V";
 "Editing canvas" = "編集キャンバス";
@@ -256,7 +258,7 @@
 "Zoom In" = "拡大";
 "Zoom Out" = "縮小";
 "Zoom to Fit" = "ウインドウに合わせる";
-"help.guide" = "%@　範囲を撮影。Spaceでウインドウに切り替え\n%@　ポインタ下のウインドウを取り込む\n%@　コピーした画像を開く\n\nA 矢印　T 文字　R 長方形　U 角丸　O 楕円\nL 線　M ペン　I 蛍光ペン　S スタンプ　N 連番\nX モザイク　B 黒塗り　K 切り取り　V 選択\n\n⇧で方向を固定、⌥で矢印の向きを反転。注釈をクリックして選択し、そのまま移動できます。文字やスタンプのラベルはダブルクリックで編集、⌘↩で確定します。\n\n⇧⌘C 画像をコピー　⌘E 書き出し　⌘S 再編集用に保存\n下のタブから画像をほかのアプリへドラッグできます。";
+"help.guide" = "%@　範囲を撮影。Spaceでウインドウに切り替え\n%@　ポインタ下のウインドウを取り込む\n%@　コピーした画像を開く\n\nA 矢印　T 文字　R 長方形　U 角丸　O 楕円\nL 線　M ペン　I 蛍光ペン　S スタンプ　N 連番\nX モザイク　B 黒塗り　K 切り取り　V 選択\n\n次の注釈の色とサイズは左下で設定します。注釈を選んで右下の「…」を押すか、右クリックすると個別に編集できます。\n\n⇧で方向を固定、⌥で矢印の向きを反転。注釈をクリックして選択し、そのまま移動できます。文字やスタンプのラベルはダブルクリックで編集、⌘↩で確定します。\n\n⇧⌘C 画像をコピー　⌘E 書き出し　⌘S 再編集用に保存\n下のタブから画像をほかのアプリへドラッグできます。";
 "⌃⌥S    Select an area" = "⌃⌥S    範囲を選んで撮影";
 "⌃⌥V    Edit from clipboard" = "⌃⌥V    コピーした画像を編集";
 "⌃⌥W   Capture a window" = "⌃⌥W   ポインタ下のウインドウを編集";

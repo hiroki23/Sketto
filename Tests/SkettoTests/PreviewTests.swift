@@ -91,13 +91,33 @@ private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
     window.appearance = NSAppearance(named: .aqua)
     defer { window.close() }
     window.contentView = workspace
+    editor.onChange = { [weak workspace] in workspace?.refresh() }
     workspace.refresh()
     window.contentView?.layoutSubtreeIfNeeded()
     workspace.canvas.adjustSize(.fit)
     let image = try snapshot(of: workspace)
     try Files.encode(image).write(to: directory.appendingPathComponent("Editor.png"), options: .atomic)
     try exportDemo(workspace, to: directory.appendingPathComponent("Demo.gif"))
-    for tool in [Tool.text, .rectangle, .pen, .stamp, .mosaic] {
+    let box = try #require(editor.marks.first { $0.tool.isBox })
+    editor.selection = [box.id]
+    editor.update()
+    let more = workspace.canvas.selectionButton
+    #expect(!more.isHidden)
+    try Files.encode(snapshot(of: workspace, scale: 1)).write(to: directory.appendingPathComponent("Selection.png"))
+    more.performClick(nil)
+    #expect((workspace.subviews.last as? ToolPalette)?.scope == .mark(box.id))
+    try Files.encode(snapshot(of: workspace, scale: 1)).write(to: directory.appendingPathComponent("SelectionMenu.png"))
+    workspace.tools.hide()
+    let location = workspace.canvas.convert(workspace.canvas.point(box.bounds.center), to: nil)
+    let click = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: location, modifierFlags: [],
+        timestamp: 1, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+    workspace.canvas.rightMouseDown(with: click)
+    let menu = try #require(workspace.subviews.last as? ToolPalette)
+    #expect(menu.scope == .mark(box.id))
+    try Files.encode(snapshot(of: workspace, scale: 1)).write(to: directory.appendingPathComponent("Context.png"))
+    workspace.tools.showSizes()
+    try Files.encode(snapshot(of: workspace, scale: 1)).write(to: directory.appendingPathComponent("Sizes.png"))
+    for tool in [Tool.arrow, .text, .rectangle, .pen, .stamp, .mosaic] {
         workspace.tools.choose(tool)
         let palette = try #require(workspace.subviews.last as? ToolPalette)
         workspace.layoutSubtreeIfNeeded()

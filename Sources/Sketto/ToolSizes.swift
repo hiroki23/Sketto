@@ -8,28 +8,36 @@ struct ToolSizes {
     static let mosaic = ToolSizes([5, 9, 16, 28, 46], scale: 2.3)
 
     let pixels: [Int]
-    let defaultIndex: Int
     let scale: CGFloat
     let offset: CGFloat
 
-    init(_ pixels: [Int], defaultIndex: Int = 2, scale: CGFloat = 1, offset: CGFloat = 0) {
+    init(_ pixels: [Int], scale: CGFloat = 1, offset: CGFloat = 0) {
         self.pixels = pixels
-        self.defaultIndex = defaultIndex
         self.scale = scale
         self.offset = offset
     }
 
     func width(at index: Int) -> CGFloat { (CGFloat(pixels[index]) - offset) / scale }
     func size(for width: CGFloat) -> CGFloat { width * scale + offset }
+
+    func closestLevel(to width: CGFloat) -> Int {
+        pixels.indices.min { abs(self.width(at: $0) - width) < abs(self.width(at: $1) - width) } ?? 2
+    }
+
+    static var labels: [String] {
+        [String(localized: "Smallest", bundle: .sketto),
+         String(localized: "Small", bundle: .sketto),
+         String(localized: "Medium", bundle: .sketto),
+         String(localized: "Large", bundle: .sketto),
+         String(localized: "Largest", bundle: .sketto)]
+    }
 }
 
 extension Tool {
     var sizes: ToolSizes? {
         switch self {
-        case .arrow: return ToolSizes([2, 4, 7, 12, 20])
         case .text: return .text
-        case .rectangle, .rounded, .ellipse, .line: return ToolSizes([1, 2, 4, 7, 12])
-        case .pen: return ToolSizes([1, 2, 4, 7, 12], defaultIndex: 1)
+        case .arrow, .rectangle, .rounded, .ellipse, .line, .pen: return ToolSizes([1, 2, 4, 7, 12])
         case .highlighter: return .highlighter
         case .stamp: return .stamp
         case .mosaic: return .mosaic
