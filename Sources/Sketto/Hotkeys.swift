@@ -5,6 +5,7 @@ enum ShortcutAction: UInt32, CaseIterable {
     case region = 1, pointer, clipboard, repeatRegion, display
     case pinArea, pinClipboard, togglePins
     static let pinActions: [ShortcutAction] = [.pinArea, .pinClipboard, .togglePins]
+    var isPin: Bool { Self.pinActions.contains(self) }
     var name: String {
         switch self {
         case .region: return String(localized: "Capture Area", bundle: .sketto)
@@ -115,6 +116,7 @@ private let hotkeySignature: OSType = 0x534B5458
 @MainActor
 final class Hotkeys {
     let actions: [ShortcutAction]
+    private let defaults: UserDefaults
     var perform: ((ShortcutAction) -> Void)?
     private var refs = [ShortcutAction: EventHotKeyRef]()
     private var handler: EventHandlerRef?
@@ -125,14 +127,27 @@ final class Hotkeys {
     var onLayoutChange: (() -> Void)?
     private var keys = [ShortcutAction: Shortcut]()
     var disabled: Bool {
-        get { UserDefaults.standard.bool(forKey: "disableShortcuts") }
-        set { UserDefaults.standard.set(newValue, forKey: "disableShortcuts"); register() }
+        get { defaults.bool(forKey: "disableShortcuts") }
+        set { defaults.set(newValue, forKey: "disableShortcuts"); register() }
+    }
+    // Keep assignments separate from consent to reserve these keys system-wide.
+    var pinShortcutsEnabled: Bool {
+        get { defaults.bool(forKey: "pinShortcutsEnabled") }
+        set {
+            defaults.set(newValue, forKey: "pinShortcutsEnabled")
+            // Leave running capture shortcuts and their key-down state alone.
+            if !suspended { updateRegistrations(for: actions.filter(\.isPin)) }
+        }
+    }
+    func isEnabled(_ action: ShortcutAction) -> Bool {
+        actions.contains(action) && !disabled && (!action.isPin || pinShortcutsEnabled)
     }
 
-    init(actions: [ShortcutAction] = ShortcutAction.allCases) {
+    init(actions: [ShortcutAction] = ShortcutAction.allCases, defaults: UserDefaults = .standard) {
         self.actions = actions
+        self.defaults = defaults
         for action in actions {
-            if let data = UserDefaults.standard.data(forKey: "shortcut.\(action.rawValue)") {
+            if let data = defaults.data(forKey: "shortcut.\(action.rawValue)") {
                 keys[action] = try? JSONDecoder().decode(Shortcut.self, from: data)
             } else { keys[action] = action.standard }
         }
@@ -141,17 +156,19 @@ final class Hotkeys {
     func shortcut(_ action: ShortcutAction) -> Shortcut? { keys[action] }
     func label(_ action: ShortcutAction) -> String? { keys[action].map { layout.label(for: $0) } }
     func hint(_ action: ShortcutAction) -> String { refs[action] == nil ? "" : label(action) ?? "" }
-    func conflict(_ action: ShortcutAction) -> Bool { handler != nil && !disabled && keys[action] != nil && refs[action] == nil }
+    func conflict(_ action: ShortcutAction) -> Bool {
+        handler != nil && !suspended && isEnabled(action) && keys[action] != nil && refs[action] == nil
+    }
 
     func set(_ action: ShortcutAction, to key: Shortcut?) {
         guard actions.contains(action) else { return }
         keys[action] = key
-        UserDefaults.standard.set((try? JSONEncoder().encode(key)) ?? Data(), forKey: "shortcut.\(action.rawValue)")
+        defaults.set((try? JSONEncoder().encode(key)) ?? Data(), forKey: "shortcut.\(action.rawValue)")
         register()
     }
     func reset() {
         for action in actions {
-            UserDefaults.standard.removeObject(forKey: "shortcut.\(action.rawValue)")
+            defaults.removeObject(forKey: "shortcut.\(action.rawValue)")
             keys[action] = action.standard
         }
         register()
@@ -192,7 +209,8 @@ final class Hotkeys {
     }
     func handle(_ action: ShortcutAction, down: Bool) {
         guard down else { pressed.remove(action); return }
-        guard !suspended, pressed.insert(action).inserted else { return }
+        // An event may already be queued when a shortcut is turned off.
+        guard !suspended, isEnabled(action), keys[action] != nil, pressed.insert(action).inserted else { return }
         perform?(action)
     }
     func suspend() {
@@ -202,10 +220,16 @@ final class Hotkeys {
         refs.removeAll()
     }
     func register() {
-        suspend()
         suspended = false
-        guard !disabled, handler != nil else { return }
-        for a in actions {
+        updateRegistrations(for: actions)
+    }
+    private func updateRegistrations(for actions: [ShortcutAction]) {
+        for action in actions {
+            pressed.remove(action)
+            if let ref = refs.removeValue(forKey: action) { UnregisterEventHotKey(ref) }
+        }
+        guard handler != nil else { return }
+        for a in actions where isEnabled(a) {
             guard let s = keys[a] else { continue }
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: hotkeySignature, id: a.rawValue)

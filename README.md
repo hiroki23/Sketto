@@ -63,8 +63,6 @@ While Sketto is running, the following shortcuts work from other apps.
 | `⌃⌥W` | Capture the window under the pointer, including a floating image from another app. |
 | `⌃⌥V` | Open a copied image or PDF. This preserves the resolution provided by the source app. |
 | `⌃⌥S` | Drag to capture an area. Press Space to switch to window selection or Esc to cancel. |
-| `⌃⌥F` | Capture an area or window and pin it over other apps. |
-| `⌃⌥P` | Pin an image from the clipboard. |
 
 Window capture includes visible window controls. To capture just the image, copy it or select an area.
 
@@ -77,6 +75,8 @@ Window capture includes visible window controls. To capture just the image, copy
 ## Pin an image
 
 Choose **Capture → Capture and Pin** to keep a screenshot in view while you work. Drag across any part of the screen, including the Dock. Press Space to pick a window or Esc to cancel. Sketto hides your pins during selection and restores them afterward. To pin the current editor page, click the pin beside Copy Image or press `⌥⌘P`.
+
+Global pin shortcuts are off by default. Enable **Settings → Use pin shortcuts** to capture and pin with `⌃⌥F`, pin a copied image with `⌃⌥P`, or assign a key to show and hide all pins. Turning this option off releases those keys and remembers your assignments. The Capture menu and regular screenshot shortcuts remain available.
 
 By default, Capture and Pin uses the macOS screenshot selector. Holding Control when you finish sends the screenshot to the clipboard. If you enable **Include the pointer in screenshots**, Sketto uses its own selector to capture the pointer.
 
@@ -145,7 +145,7 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 | Command | Purpose |
 | --- | --- |
 | `make try-app` | Open the editable sample in Sketto Preview (Sample). It has its own name and preferences, and leaves login items, global shortcuts, Services, and file associations alone. Quit the preview before rebuilding. |
-| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Open the resident preview with a blank editor, overlapping squares in the menu bar and a blue Dock icon with a yellow P badge. Only global pin shortcuts are enabled. The defaults are ⌃⌥F to capture and pin and ⌃⌥P to pin a copied image. To try login and launcher behavior, build in a stable location with `PREVIEW_APP="$HOME/Applications/SkettoPreview.app"`. Turn off login in Preview settings before removing it. |
+| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Open the resident preview with a blank editor, overlapping squares in the menu bar and a blue Dock icon with a yellow P badge. Enable **Use pin shortcuts** in Preview settings to try global pin shortcuts. The installed app keeps its regular shortcuts. To try login and launcher behavior, build in a stable location with `PREVIEW_APP="$HOME/Applications/SkettoPreview.app"`. Turn off login in Preview settings before removing it. |
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |

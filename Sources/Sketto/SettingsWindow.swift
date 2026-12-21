@@ -21,6 +21,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     private var fields = [ShortcutAction: ActionButton]()
     private var clear = [ShortcutAction: GlyphButton]()
     private let enabled = NSButton(checkboxWithTitle: String(localized: "Enable shortcuts while using other apps", bundle: .sketto), target: nil, action: nil)
+    private let pinShortcuts = NSButton(checkboxWithTitle: String(localized: "Use pin shortcuts", bundle: .sketto), target: nil, action: nil)
     private let cursor = NSButton(checkboxWithTitle: String(localized: "Include the pointer in screenshots", bundle: .sketto), target: nil, action: nil)
     private let seconds = NSPopUpButton()
     private let hint = label("", size: 11.5, color: .secondaryLabelColor)
@@ -38,7 +39,9 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         self.menuBarApp = menuBarApp
         self.loginItem = loginItem
         let shortcutsTop: CGFloat = menuBarApp == nil ? 0 : 105
-        let shortcutsBottom = shortcutsTop + 81 + CGFloat(hotkeys.actions.count * 36)
+        let firstPin = hotkeys.actions.firstIndex(where: \.isPin)
+        let rowHeight: CGFloat = 32
+        let shortcutsBottom = shortcutsTop + 81 + CGFloat(hotkeys.actions.count + (firstPin == nil ? 0 : 1)) * rowHeight
         let frame = CGRect(x: 0, y: 0, width: 496, height: shortcutsBottom + 191)
         let w = NSWindow(contentRect: frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: w)
@@ -64,13 +67,18 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             refreshStartup()
         }
         root.put(label(String(localized: "Keyboard Shortcuts", bundle: .sketto), size: 14, weight: .semibold), 25, shortcutsTop + 15, 220, 24)
-        enabled.state = hotkeys.disabled ? .off : .on
         enabled.target = self
         enabled.action = #selector(toggle)
         root.put(enabled, 25, shortcutsTop + 46, 451, 24)
+        var y = shortcutsTop + 81
         for (i, a) in hotkeys.actions.enumerated() {
-            let y = shortcutsTop + 81 + CGFloat(i * 36)
-            root.put(label(a.name, size: 13), 29, y + 5, 270, 24)
+            if i == firstPin {
+                pinShortcuts.target = self
+                pinShortcuts.action = #selector(togglePinShortcuts)
+                root.put(pinShortcuts, 25, y + 3, 446, 24)
+                y += rowHeight
+            }
+            root.put(label(a.name, size: 13), 45, y + 5, 232, 24)
             let button = ActionButton("", help: String(localized: "Change shortcut for \(a.name)", bundle: .sketto)) { [weak self] in self?.record(a) }
             fields[a] = root.put(button, 280, y, 150, 31)
             let remove = GlyphButton("xmark.circle", help: String(localized: "Clear shortcut for \(a.name)", bundle: .sketto), size: 13) { [weak self] in
@@ -79,6 +87,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
                 self?.refresh()
             }
             clear[a] = root.put(remove, 435, y, 30, 30)
+            y += rowHeight
         }
         root.put(hint, 28, shortcutsBottom + 5, 440, 22)
         let reset = ActionButton(String(localized: "Reset Defaults", bundle: .sketto)) { [weak self] in
@@ -144,20 +153,31 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     }
 
     private func refresh() {
+        enabled.state = hotkeys.disabled ? .off : .on
+        pinShortcuts.isEnabled = !hotkeys.disabled
+        pinShortcuts.state = hotkeys.pinShortcutsEnabled ? .on : .off
         for (a, button) in fields {
             button.title = recording == a ? String(localized: "Press keys…", bundle: .sketto) : (hotkeys.label(a) ?? String(localized: "None", bundle: .sketto))
-            button.isEnabled = !hotkeys.disabled
+            button.isEnabled = hotkeys.isEnabled(a)
             button.contentTintColor = recording == nil && hotkeys.conflict(a) ? .systemRed : nil
-            clear[a]?.isEnabled = !hotkeys.disabled && hotkeys.shortcut(a) != nil
+            clear[a]?.isHidden = !button.isEnabled || hotkeys.shortcut(a) == nil
         }
         let conflicts = fields.keys.contains(where: hotkeys.conflict)
         hint.textColor = conflicts && recording == nil ? .systemRed : .secondaryLabelColor
         if recording != nil { hint.stringValue = String(localized: "Press ⌘, ⌃ or ⌥ with a letter or number. Press Esc to cancel.", bundle: .sketto) }
         else if conflicts { hint.stringValue = String(localized: "Shortcuts in red are in use. Choose another key combination.", bundle: .sketto) }
+        else if pinShortcuts.superview != nil && !hotkeys.isEnabled(.pinArea) {
+            hint.stringValue = String(localized: "You can still pin images from the Capture menu.", bundle: .sketto)
+        }
         else { hint.stringValue = String(localized: "Click a shortcut to change it. Keep Sketto open to use shortcuts.", bundle: .sketto) }
     }
 
     @objc private func toggle() { stopRecording(); hotkeys.disabled = enabled.state != .on; refresh() }
+    @objc private func togglePinShortcuts() {
+        stopRecording()
+        hotkeys.pinShortcutsEnabled = pinShortcuts.state == .on
+        refresh()
+    }
     @objc private func setTimer() { UserDefaults.standard.set([3, 5, 10][seconds.indexOfSelectedItem], forKey: "timerSeconds") }
     @objc private func toggleCursor() { UserDefaults.standard.set(cursor.state == .on, forKey: "showPointer") }
 

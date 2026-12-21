@@ -90,6 +90,8 @@
 "Ellipse" = "Ellipse";
 "Enable shortcuts" = "Enable shortcuts";
 "Enable shortcuts while using other apps" = "Enable shortcuts while using other apps";
+"Use pin shortcuts" = "Use pin shortcuts";
+"You can still pin images from the Capture menu." = "You can still pin images from the Capture menu.";
 "Enter Full Screen" = "Enter Full Screen";
 "Enter the canvas size in pixels." = "Enter the canvas size in pixels.";
 "Expand Canvas" = "Expand Canvas";
@@ -284,6 +286,7 @@
 "Zoom Out" = "Zoom Out";
 "Zoom to Fit" = "Zoom to Fit";
 "help.guide" = "%@  Drag to capture. Press Space for windows.\n%@  Capture the window under the pointer.\n%@  Edit an image from the clipboard.\n\nA Arrow   T Text   R Rectangle   U Rounded   O Ellipse\nL Line   M Pen   I Highlighter   S Stamp   N Step\nX Pixelate   B Black Out   K Crop   V Select\n\nSet the color and size for new marks at the bottom left. Select an annotation and click the ellipsis near its lower-right corner, or right-click it, to edit just that item.\n\nHold ⇧ to constrain angles or ⌥ to reverse an arrow. Drag an annotation to move it. Double-click text or a stamp label to edit it, then press ⌘↩ to finish.\n\n⇧⌘C Copy Image   ⌘E Export   ⌘S Save\nDrag the tab at the bottom to share an image with another app.";
+"Optional pin shortcuts" = "Pin shortcuts (off by default)";
 "⌃⌥F    Capture and pin" = "⌃⌥F    Capture and pin";
 "⌃⌥P    Pin from clipboard" = "⌃⌥P    Pin from clipboard";
 "⌃⌥S    Select an area" = "⌃⌥S    Select an area";
