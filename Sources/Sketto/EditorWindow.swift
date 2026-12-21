@@ -60,6 +60,10 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         header.paste.perform = { [weak self] in self?.app.receive(.general) }
         header.snap.perform = { [weak self] in self?.app.capture(.region) }
         header.modes.perform = { [weak self] in self?.modeMenu() }
+        header.pin.perform = { [weak self] in
+            guard let self else { return }
+            self.app.pins.pin(self)
+        }
         header.copy.perform = { [weak self] in self?.copy(full: true) }
         header.save.perform = { [weak self] in self?.export() }
         header.share.perform = { [weak self] in self?.share() }
@@ -82,16 +86,29 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         pages.filter.action = #selector(filterPages)
     }
 
-    func windowDidBecomeKey(_ notification: Notification) { workspace.tools.refresh() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        app.pins.didShow(self)
+        workspace.tools.refresh()
+    }
 
     func changed() {
         window?.isDocumentEdited = editor.timeline.dirty
         workspace.refresh()
     }
 
-    func focus() {
+    // Reopening a visible or minimized editor must keep its zoom and first responder.
+    func bringForward() {
+        app.updateDock()
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func focus() {
+        app.pins.didShow(self)
+        bringForward()
         window?.makeFirstResponder(canvas)
         window?.contentView?.layoutSubtreeIfNeeded()
         canvas.adjustSize(.fit)
@@ -281,6 +298,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
     func confirmClose() -> Bool {
         prepare()
         guard editor.timeline.dirty else { return true }
+        if app.pins.isPinned(self) { focus() }
         window?.makeKeyAndOrderFront(nil)
         let alert = NSAlert()
         alert.messageText = String(localized: "Save changes to “\(title)”?", bundle: .sketto)

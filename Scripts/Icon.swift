@@ -1,6 +1,31 @@
 import AppKit
 
 let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let preview = CommandLine.arguments.contains("--preview")
+let start = preview ? NSColor(srgbRed: 0.05, green: 0.76, blue: 0.98, alpha: 1)
+                    : NSColor(srgbRed: 1, green: 0.30, blue: 0.48, alpha: 1)
+let end = preview ? NSColor(srgbRed: 0.12, green: 0.22, blue: 0.83, alpha: 1)
+                  : NSColor(srgbRed: 0.8, green: 0.01, blue: 0.27, alpha: 1)
+
+// Draw the badge as paths so its shape stays consistent at every icon size.
+func drawPreviewBadge(_ g: CGContext) {
+    g.saveGState()
+    g.translateBy(x: 784, y: 240)
+    g.setFillColor(NSColor(srgbRed: 1, green: 0.84, blue: 0.23, alpha: 1).cgColor)
+    g.fillEllipse(in: CGRect(x: -170, y: -170, width: 340, height: 340))
+    g.setStrokeColor(NSColor(srgbRed: 0.05, green: 0.12, blue: 0.36, alpha: 1).cgColor)
+    g.setLineWidth(49)
+    g.setLineCap(.round)
+    g.setLineJoin(.round)
+    g.move(to: CGPoint(x: -45, y: -79))
+    g.addLine(to: CGPoint(x: -45, y: 79))
+    g.addLine(to: CGPoint(x: 15, y: 79))
+    g.addArc(center: CGPoint(x: 15, y: 29), radius: 50, startAngle: .pi / 2, endAngle: -.pi / 2, clockwise: true)
+    g.addLine(to: CGPoint(x: -45, y: -21))
+    g.strokePath()
+    g.restoreGState()
+}
+
 for side in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         let pixels = side * scale
@@ -19,8 +44,7 @@ for side in [16, 32, 128, 256, 512] {
         NSColor.white.setFill()
         tile.fill()
         g.restoreGState()
-        NSGradient(starting: NSColor(srgbRed: 1, green: 0.30, blue: 0.48, alpha: 1),
-                   ending: NSColor(srgbRed: 0.8, green: 0.01, blue: 0.27, alpha: 1))!.draw(in: tile, angle: -70)
+        NSGradient(starting: start, ending: end)!.draw(in: tile, angle: -70)
         NSColor.white.setStroke()
         let capture = NSBezierPath()
         for i in 0..<4 {
@@ -51,6 +75,7 @@ for side in [16, 32, 128, 256, 512] {
         NSColor.white.setFill()
         arrow.fill()
         arrow.stroke()
+        if preview { drawPreviewBadge(g) }
         NSGraphicsContext.restoreGraphicsState()
         let suffix = scale == 1 ? "" : "@2x"
         let name = "icon_\(side)x\(side)\(suffix).png"

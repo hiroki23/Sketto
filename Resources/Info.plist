@@ -7,14 +7,15 @@
     <key>CFBundleExecutable</key><string>Sketto</string>
     <key>CFBundleIdentifier</key><string>io.github.hiroki23.Sketto</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>CFBundleShortVersionString</key><string>0.1.4</string>
+    <key>CFBundleShortVersionString</key><string>0.2.0</string>
     <key>NSHumanReadableCopyright</key><string>© 2026 Sketto contributors · MIT License</string>
-    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleVersion</key><string>6</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
     <key>NSCameraUsageDescription</key><string>Sketto uses the camera to take photos you can edit on this Mac.</string>

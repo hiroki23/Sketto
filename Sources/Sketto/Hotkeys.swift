@@ -3,6 +3,9 @@ import Carbon.HIToolbox
 
 enum ShortcutAction: UInt32, CaseIterable {
     case region = 1, pointer, clipboard, repeatRegion, display
+    case pinArea, pinClipboard, togglePins
+    static let pinActions: [ShortcutAction] = [.pinArea, .pinClipboard, .togglePins]
+    var isPin: Bool { Self.pinActions.contains(self) }
     var name: String {
         switch self {
         case .region: return String(localized: "Capture Area", bundle: .sketto)
@@ -10,6 +13,9 @@ enum ShortcutAction: UInt32, CaseIterable {
         case .clipboard: return String(localized: "Edit from Clipboard", bundle: .sketto)
         case .repeatRegion: return String(localized: "Capture Last Area", bundle: .sketto)
         case .display: return String(localized: "Capture Entire Screen", bundle: .sketto)
+        case .pinArea: return String(localized: "Capture and Pin", bundle: .sketto)
+        case .pinClipboard: return String(localized: "Pin from Clipboard", bundle: .sketto)
+        case .togglePins: return String(localized: "Show/Hide All Pins", bundle: .sketto)
         }
     }
     var standard: Shortcut? {
@@ -17,6 +23,8 @@ enum ShortcutAction: UInt32, CaseIterable {
         case .region: return Shortcut(kVK_ANSI_S, "S")
         case .pointer: return Shortcut(kVK_ANSI_W, "W")
         case .clipboard: return Shortcut(kVK_ANSI_V, "V")
+        case .pinArea: return Shortcut(kVK_ANSI_F, "F")
+        case .pinClipboard: return Shortcut(kVK_ANSI_P, "P")
         default: return nil
         }
     }
@@ -26,10 +34,13 @@ struct Shortcut: Codable, Equatable {
     let key: UInt32
     let name: String
     let modifiers: UInt32
+    // Absent on older preferences and letter-based defaults.
+    let physical: Bool?
 
-    init(_ key: Int, _ name: String, _ flags: NSEvent.ModifierFlags = [.control, .option]) {
+    init(_ key: Int, _ name: String, _ flags: NSEvent.ModifierFlags = [.control, .option], physical: Bool = false) {
         self.key = UInt32(key)
         self.name = name
+        self.physical = physical ? true : nil
         var value: UInt32 = 0
         if flags.contains(.command) { value |= UInt32(cmdKey) }
         if flags.contains(.option) { value |= UInt32(optionKey) }
@@ -37,15 +48,15 @@ struct Shortcut: Codable, Equatable {
         if flags.contains(.control) { value |= UInt32(controlKey) }
         modifiers = value
     }
-    var label: String {
+    var label: String { label(for: name) }
+    func label(for letter: String) -> String {
         var s = ""
         if modifiers & UInt32(controlKey) != 0 { s += "⌃" }
         if modifiers & UInt32(optionKey) != 0 { s += "⌥" }
         if modifiers & UInt32(shiftKey) != 0 { s += "⇧" }
         if modifiers & UInt32(cmdKey) != 0 { s += "⌘" }
-        return s + name
+        return s + letter
     }
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.key == rhs.key && lhs.modifiers == rhs.modifiers }
 }
 
 // Carbon registers hardware positions. Resolve the displayed letter in the
@@ -63,7 +74,14 @@ struct KeyboardLayout: Equatable {
     }
 
     func code(for shortcut: Shortcut) -> UInt32 {
-        codes[shortcut.name.uppercased()] ?? shortcut.key
+        if shortcut.physical == true { return shortcut.key }
+        return codes[shortcut.name.uppercased()] ?? shortcut.key
+    }
+
+    func label(for shortcut: Shortcut) -> String {
+        guard shortcut.physical == true,
+              let letter = codes.first(where: { $0.value == shortcut.key })?.key else { return shortcut.label }
+        return shortcut.label(for: letter)
     }
 
     @MainActor static func current() -> KeyboardLayout {
@@ -97,39 +115,60 @@ private let hotkeySignature: OSType = 0x534B5458
 
 @MainActor
 final class Hotkeys {
+    let actions: [ShortcutAction]
+    private let defaults: UserDefaults
     var perform: ((ShortcutAction) -> Void)?
     private var refs = [ShortcutAction: EventHotKeyRef]()
     private var handler: EventHandlerRef?
     private var layoutObserver: NSObjectProtocol?
     private var layout = KeyboardLayout(characters: [:])
     private var suspended = false
+    private var pressed = Set<ShortcutAction>()
     var onLayoutChange: (() -> Void)?
     private var keys = [ShortcutAction: Shortcut]()
     var disabled: Bool {
-        get { UserDefaults.standard.bool(forKey: "disableShortcuts") }
-        set { UserDefaults.standard.set(newValue, forKey: "disableShortcuts"); register() }
+        get { defaults.bool(forKey: "disableShortcuts") }
+        set { defaults.set(newValue, forKey: "disableShortcuts"); register() }
+    }
+    // Keep assignments separate from consent to reserve these keys system-wide.
+    var pinShortcutsEnabled: Bool {
+        get { defaults.bool(forKey: "pinShortcutsEnabled") }
+        set {
+            defaults.set(newValue, forKey: "pinShortcutsEnabled")
+            // Leave running capture shortcuts and their key-down state alone.
+            if !suspended { updateRegistrations(for: actions.filter(\.isPin)) }
+        }
+    }
+    func isEnabled(_ action: ShortcutAction) -> Bool {
+        actions.contains(action) && !disabled && (!action.isPin || pinShortcutsEnabled)
     }
 
-    init() {
-        for action in ShortcutAction.allCases {
-            if let data = UserDefaults.standard.data(forKey: "shortcut.\(action.rawValue)") {
+    init(actions: [ShortcutAction] = ShortcutAction.allCases, defaults: UserDefaults = .standard) {
+        self.actions = actions
+        self.defaults = defaults
+        for action in actions {
+            if let data = defaults.data(forKey: "shortcut.\(action.rawValue)") {
                 keys[action] = try? JSONDecoder().decode(Shortcut.self, from: data)
             } else { keys[action] = action.standard }
         }
     }
 
     func shortcut(_ action: ShortcutAction) -> Shortcut? { keys[action] }
-    func hint(_ action: ShortcutAction) -> String { refs[action] == nil ? "" : keys[action]?.label ?? "" }
-    func conflict(_ action: ShortcutAction) -> Bool { handler != nil && !disabled && keys[action] != nil && refs[action] == nil }
+    func label(_ action: ShortcutAction) -> String? { keys[action].map { layout.label(for: $0) } }
+    func hint(_ action: ShortcutAction) -> String { refs[action] == nil ? "" : label(action) ?? "" }
+    func conflict(_ action: ShortcutAction) -> Bool {
+        handler != nil && !suspended && isEnabled(action) && keys[action] != nil && refs[action] == nil
+    }
 
     func set(_ action: ShortcutAction, to key: Shortcut?) {
+        guard actions.contains(action) else { return }
         keys[action] = key
-        UserDefaults.standard.set((try? JSONEncoder().encode(key)) ?? Data(), forKey: "shortcut.\(action.rawValue)")
+        defaults.set((try? JSONEncoder().encode(key)) ?? Data(), forKey: "shortcut.\(action.rawValue)")
         register()
     }
     func reset() {
-        for action in ShortcutAction.allCases {
-            UserDefaults.standard.removeObject(forKey: "shortcut.\(action.rawValue)")
+        for action in actions {
+            defaults.removeObject(forKey: "shortcut.\(action.rawValue)")
             keys[action] = action.standard
         }
         register()
@@ -137,7 +176,9 @@ final class Hotkeys {
 
     func start() {
         guard handler == nil else { return }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        var events = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
         let context = Unmanaged.passUnretained(self).toOpaque()
         InstallEventHandler(GetApplicationEventTarget(), { _, event, pointer in
             guard let event, let pointer else { return OSStatus(eventNotHandledErr) }
@@ -147,9 +188,10 @@ final class Hotkeys {
             guard result == noErr, id.signature == hotkeySignature, let action = ShortcutAction(rawValue: id.id)
             else { return OSStatus(eventNotHandledErr) }
             let registry = Unmanaged<Hotkeys>.fromOpaque(pointer).takeUnretainedValue()
-            DispatchQueue.main.async { registry.perform?(action) }
+            let down = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            DispatchQueue.main.async { registry.handle(action, down: down) }
             return noErr
-        }, 1, &spec, context, &handler)
+        }, events.count, &events, context, &handler)
         layout = KeyboardLayout.current()
         layoutObserver = NotificationCenter.default.addObserver(
             forName: NSTextInputContext.keyboardSelectionDidChangeNotification, object: nil, queue: .main
@@ -165,20 +207,35 @@ final class Hotkeys {
         }
         register()
     }
+    func handle(_ action: ShortcutAction, down: Bool) {
+        guard down else { pressed.remove(action); return }
+        // An event may already be queued when a shortcut is turned off.
+        guard !suspended, isEnabled(action), keys[action] != nil, pressed.insert(action).inserted else { return }
+        perform?(action)
+    }
     func suspend() {
         suspended = true
+        pressed.removeAll()
         refs.values.forEach { UnregisterEventHotKey($0) }
         refs.removeAll()
     }
     func register() {
-        suspend()
         suspended = false
-        guard !disabled, handler != nil else { return }
-        for a in ShortcutAction.allCases {
+        updateRegistrations(for: actions)
+    }
+    private func updateRegistrations(for actions: [ShortcutAction]) {
+        for action in actions {
+            pressed.remove(action)
+            if let ref = refs.removeValue(forKey: action) { UnregisterEventHotKey(ref) }
+        }
+        guard handler != nil else { return }
+        for a in actions where isEnabled(a) {
             guard let s = keys[a] else { continue }
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: hotkeySignature, id: a.rawValue)
-            let status = RegisterEventHotKey(layout.code(for: s), s.modifiers, id, GetApplicationEventTarget(), 0, &ref)
+            // Two capture utilities handling the same press would both show a selector.
+            let options = a == .pinArea ? OptionBits(kEventHotKeyExclusive) : 0
+            let status = RegisterEventHotKey(layout.code(for: s), s.modifiers, id, GetApplicationEventTarget(), options, &ref)
             if status == noErr { refs[a] = ref }
         }
     }

@@ -23,6 +23,7 @@
 "Cancel" = "Cancel";
 "Cancel Capture" = "Cancel Capture";
 "Canceled." = "Canceled.";
+"Capture and Pin" = "Capture and Pin";
 "Capture" = "Capture";
 "Capture Area" = "Capture Area";
 "Capture Entire Screen" = "Capture Entire Screen";
@@ -41,6 +42,7 @@
 "Clear Annotations" = "Clear Annotations";
 "Clear Menu" = "Clear Menu";
 "Clear shortcut for %@" = "Clear shortcut for %@";
+"Click Through (restore in Capture)" = "Click Through (restore in Capture)";
 "Click a shortcut to change it. Keep Sketto open to use shortcuts." = "Click a shortcut to change it. Keep Sketto open to use shortcuts.";
 "Click a window   Space for an area   Esc to cancel" = "Click a window   Space for an area   Esc to cancel";
 "Click to type   Double-click to edit   ⌘↩ Done" = "Click to type   Double-click to edit   ⌘↩ Done";
@@ -88,6 +90,8 @@
 "Ellipse" = "Ellipse";
 "Enable shortcuts" = "Enable shortcuts";
 "Enable shortcuts while using other apps" = "Enable shortcuts while using other apps";
+"Use pin shortcuts" = "Use pin shortcuts";
+"You can still pin images from the Capture menu." = "You can still pin images from the Capture menu.";
 "Enter Full Screen" = "Enter Full Screen";
 "Enter the canvas size in pixels." = "Enter the canvas size in pixels.";
 "Expand Canvas" = "Expand Canvas";
@@ -124,6 +128,7 @@
 "Light Blue" = "Light Blue";
 "Line" = "Line";
 "Line width" = "Line width";
+"Lock Position" = "Lock Position";
 "Lock aspect ratio" = "Lock aspect ratio";
 "Medium" = "Medium";
 "Minimize" = "Minimize";
@@ -165,6 +170,22 @@
 "Pen" = "Pen";
 "Perfect" = "Perfect";
 "Pick an action" = "Pick an action";
+"Pin Image" = "Pin Image";
+"Pin Image  ⌥⌘P" = "Pin Image  ⌥⌘P";
+"Pin Options" = "Pin Options";
+"Pin Settings…" = "Pin Settings…";
+"Pin Settings" = "Pin Settings";
+"Startup and Dock" = "Startup and Dock";
+"Show in Dock only while editing" = "Show in Dock only while editing";
+"Open in the menu bar at login" = "Open in the menu bar at login";
+"Allow in System Settings" = "Allow in System Settings";
+"All Spaces" = "All Spaces";
+"Current Space" = "Current Space";
+"Press shortcut once" = "Press shortcut once";
+"Press shortcut twice" = "Press shortcut twice";
+"Double-click an image" = "Double-click an image";
+"Opacity while dragging" = "Opacity while dragging";
+"Pin from Clipboard" = "Pin from Clipboard";
 "Pin tool options" = "Pin tool options";
 "Pink" = "Pink";
 "Pixelate" = "Pixelate";
@@ -184,6 +205,7 @@
 "Redo  ⇧⌘Z" = "Redo  ⇧⌘Z";
 "Rejected" = "Rejected";
 "Reset Defaults" = "Reset Defaults";
+"Reset Pin" = "Reset Pin";
 "Resize" = "Resize";
 "Resize Image" = "Resize Image";
 "Resize or Move" = "Resize or Move";
@@ -193,6 +215,7 @@
 "Rotate Left" = "Rotate Left";
 "Rotate Right" = "Rotate Right";
 "Rounded Rectangle" = "Rounded Rectangle";
+"Save PNG…" = "Save PNG…";
 "Save" = "Save";
 "Save As…" = "Save As…";
 "Save Sketto Document" = "Save Sketto Document";
@@ -214,9 +237,12 @@
 "Shortcuts in red are in use. Choose another key combination." = "Shortcuts in red are in use. Choose another key combination.";
 "Show All" = "Show All";
 "Show Sketto" = "Show Sketto";
+"Show on All Spaces" = "Show on All Spaces";
+"Show/Hide All Pins" = "Show/Hide All Pins";
 "Sketto Document (Editable)" = "Sketto Document (Editable)";
 "Sketto Help" = "Sketto Help";
 "Sketto Settings" = "Sketto Settings";
+"Sketto Preview Settings" = "Sketto Preview Settings";
 "Sketto can’t open password-protected PDFs." = "Sketto can’t open password-protected PDFs.";
 "Sketto couldn’t connect to the camera." = "Sketto couldn’t connect to the camera.";
 "Sketto couldn’t copy the image." = "Sketto couldn’t copy the image.";
@@ -245,6 +271,7 @@
 "Tool Size" = "Tool Size";
 "Tools" = "Tools";
 "Transparent background" = "Transparent background";
+"Turn Off Click Through for All Pins" = "Turn Off Click Through for All Pins";
 "Undo" = "Undo";
 "Undo  ⌘Z" = "Undo  ⌘Z";
 "Untitled" = "Untitled";
@@ -259,6 +286,9 @@
 "Zoom Out" = "Zoom Out";
 "Zoom to Fit" = "Zoom to Fit";
 "help.guide" = "%@  Drag to capture. Press Space for windows.\n%@  Capture the window under the pointer.\n%@  Edit an image from the clipboard.\n\nA Arrow   T Text   R Rectangle   U Rounded   O Ellipse\nL Line   M Pen   I Highlighter   S Stamp   N Step\nX Pixelate   B Black Out   K Crop   V Select\n\nSet the color and size for new marks at the bottom left. Select an annotation and click the ellipsis near its lower-right corner, or right-click it, to edit just that item.\n\nHold ⇧ to constrain angles or ⌥ to reverse an arrow. Drag an annotation to move it. Double-click text or a stamp label to edit it, then press ⌘↩ to finish.\n\n⇧⌘C Copy Image   ⌘E Export   ⌘S Save\nDrag the tab at the bottom to share an image with another app.";
+"Optional pin shortcuts" = "Pin shortcuts (off by default)";
+"⌃⌥F    Capture and pin" = "⌃⌥F    Capture and pin";
+"⌃⌥P    Pin from clipboard" = "⌃⌥P    Pin from clipboard";
 "⌃⌥S    Select an area" = "⌃⌥S    Select an area";
 "⌃⌥V    Edit from clipboard" = "⌃⌥V    Edit from clipboard";
 "⌃⌥W   Capture a window" = "⌃⌥W   Capture a window";

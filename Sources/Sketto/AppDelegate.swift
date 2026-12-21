@@ -4,13 +4,42 @@ import UniformTypeIdentifiers
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let captures = CaptureManager()
-    let hotkeys = Hotkeys()
+    private var previewPinShortcuts: Bool {
+        isPreview && Bundle.main.object(forInfoDictionaryKey: "SkettoPreviewPinShortcuts") as? Bool == true
+    }
+    lazy var hotkeys = Hotkeys(actions: previewPinShortcuts ? ShortcutAction.pinActions : ShortcutAction.allCases)
+    lazy var pins = PinController(app: self)
     private var status: NSStatusItem?
     private var editors: [EditorWindow] = []
     private var nextOrigin = CGPoint.zero
     private var settings: SettingsWindow?
-    private var firstOpen = false
-    let isPreview = Bundle.main.bundleIdentifier == "io.github.hiroki23.Sketto.preview"
+    private var openedFiles = false
+    let isPreview = ["io.github.hiroki23.Sketto.preview", "io.github.hiroki23.Sketto.preview.sample"]
+        .contains(Bundle.main.bundleIdentifier ?? "")
+    var usesMenuBar: Bool { !isPreview || previewPinShortcuts }
+    var initialPolicy: NSApplication.ActivationPolicy {
+        usesMenuBar && !UserDefaults.standard.bool(forKey: "alwaysShowInDock") ? .accessory : .regular
+    }
+    // A pinned editor still owns its document. Only open editors, including
+    // minimized ones, need a Dock entry. Settings and capture panels do not.
+    var hasOpenEditor: Bool { editors.contains { !pins.isPinned($0) } }
+
+    // A preview can enter the Dock long after launch. Use this bundle's artwork
+    // even when Launch Services still has another development build registered.
+    private func applyPreviewIcon() {
+        guard isPreview, let url = Bundle.main.url(forResource: "PreviewIcon", withExtension: "icns"),
+              let icon = NSImage(contentsOf: url) else { return }
+        NSApp.applicationIconImage = icon
+    }
+
+    func updateDock() {
+        guard status != nil else { return }
+        let policy: NSApplication.ActivationPolicy = hasOpenEditor ? .regular : initialPolicy
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
+        if policy == .regular { applyPreviewIcon() }
+    }
+
     var current: EditorWindow? {
         let active = NSApp.keyWindow ?? NSApp.mainWindow
         return editors.first { $0.window === active }
@@ -23,10 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
-        if !isPreview {
+        if usesMenuBar {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            item.button?.image = symbol("viewfinder", 16, weight: .semibold)
-            item.button?.toolTip = "Sketto"
+            item.button?.image = symbol(isPreview ? "square.on.square" : "viewfinder", 16, weight: .semibold)
+            let name = isPreview ? "Sketto Preview" : "Sketto"
+            item.button?.toolTip = name
+            item.button?.setAccessibilityLabel(name)
             let menu = NSMenu(title: "Sketto")
             menu.delegate = self
             item.menu = menu
@@ -46,27 +77,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .clipboard: self?.receive(.general)
             case .repeatRegion: self?.capture(.repeatRegion)
             case .display: self?.capture(.display)
+            case .pinArea: self?.pins.capture(fromShortcut: true)
+            case .pinClipboard: self?.pins.paste()
+            case .togglePins: self?.pins.toggleVisibility()
             }
         }
-        if !isPreview { hotkeys.start() }
+        if usesMenuBar { hotkeys.start() }
+    }
+
+    // Read the launch event while AppKit is delivering it. Being registered as
+    // a login item doesn't tell us whether the user opened the app this time.
+    static func opensEditorOnLaunch(event: NSAppleEventDescriptor?, isDefault: Bool) -> Bool {
+        guard let event else { return isDefault }
+        guard event.eventID == kAEOpenApplication else { return false }
+        let reason = event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
+        return reason != keyAELaunchedAsLogInItem && reason != keyAELaunchedAsServiceItem
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let isDefault = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true
+        applyPreviewIcon()
         if !isPreview { NSApp.servicesProvider = self }
-        if !firstOpen && editors.isEmpty {
-            if isPreview { openExample() } else { blank() }
-        }
+        guard !openedFiles, editors.isEmpty, Self.opensEditorOnLaunch(event: event, isDefault: isDefault) else { return }
+        if usesMenuBar { showEditor() } else { openExample() }
     }
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows {
-            if let editor = editors.last { editor.focus() }
-            else { blank() }
-        }
-        return true
+        // A settings window, a pin or a minimized editor can all count as visible.
+        showEditor()
+        return false
+    }
+    func showEditor() {
+        let available = editors.filter { !pins.isPinned($0) }
+        let front = NSApp.orderedWindows.compactMap { $0.windowController as? EditorWindow }
+            .first { candidate in available.contains { $0 === candidate } }
+        if let editor = front ?? available.last { editor.bringForward() }
+        else { blank() }
     }
     func application(_ application: NSApplication, open urls: [URL]) {
-        firstOpen = true
+        openedFiles = true
         urls.forEach { open($0) }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -74,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateNow
     }
     func applicationWillTerminate(_ notification: Notification) {
+        pins.removeAll()
         captures.cancel()
         hotkeys.stop()
         Delivery.removeStagedFiles()
@@ -93,10 +144,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func present(_ document: Document, title: String, url: URL? = nil, fresh: Bool = false) {
-        let empty = editors.first { $0.isUnused && $0.window?.attachedSheet == nil }
+    @discardableResult
+    func present(_ document: Document, title: String, url: URL? = nil, fresh: Bool = false) -> EditorWindow {
+        let empty = editors.first { $0.isUnused && $0.window?.attachedSheet == nil && !pins.isPinned($0) }
         let oldFrame = !fresh ? empty?.window?.frame : nil
-        if !fresh { empty?.window?.close() }
         let editor = EditorWindow(app: self, document: document, title: title, url: url, fresh: fresh)
         if let oldFrame { editor.window?.setFrame(oldFrame, display: false) }
         else if !editors.isEmpty {
@@ -108,13 +159,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             editor.window?.center()
         }
         editors.append(editor)
-        NSApp.activate(ignoringOtherApps: true)
+        if !fresh { empty?.window?.close() }
         editor.focus()
+        return editor
     }
 
     func closed(_ editor: EditorWindow) {
+        pins.closed(editor)
         editors.removeAll { $0 === editor }
         if editors.isEmpty { nextOrigin = .zero }
+        updateDock()
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        pins.fitToScreens()
     }
 
     func capture(_ mode: CaptureMode) {
@@ -149,7 +207,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     func open(_ url: URL) {
         if let open = editors.first(where: { $0.project?.standardizedFileURL == url.standardizedFileURL }) {
-            NSApp.activate(ignoringOtherApps: true)
             open.focus()
             return
         }
@@ -175,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func preferences() {
         if settings == nil {
-            settings = SettingsWindow(hotkeys: hotkeys)
+            settings = SettingsWindow(hotkeys: hotkeys, menuBarApp: usesMenuBar ? self : nil)
         }
         NSApp.activate(ignoringOtherApps: true)
         settings?.showWindow(nil)

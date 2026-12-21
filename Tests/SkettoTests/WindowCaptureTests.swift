@@ -23,8 +23,16 @@ import Testing
     defer { window.close() }
     window.display()
     CATransaction.flush()
-    let content = try await SCShareableContent.currentProcess
-    let own = try #require(content.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
+    // After other panels have closed the window server can report this new
+    // window with a zero frame for a few ticks. Wait for its first real frame.
+    let id = CGWindowID(window.windowNumber)
+    var content = try await SCShareableContent.currentProcess
+    for _ in 0..<20 {
+        if content.windows.contains(where: { $0.windowID == id && !$0.frame.isEmpty }) { break }
+        try await Task.sleep(for: .milliseconds(50))
+        content = try await SCShareableContent.currentProcess
+    }
+    let own = try #require(content.windows.first { $0.windowID == id })
     let rows = try #require(CGWindowListCopyWindowInfo(.optionIncludingWindow, own.windowID) as? [[String: Any]])
     let candidates = CaptureSource.candidates(in: content, records: rows)
     let target = try #require(candidates.first { $0.id == own.windowID })

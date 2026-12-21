@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Testing
 @testable import Sketto
 
@@ -131,7 +132,149 @@ import Testing
     #expect(pointer.label == "⌃⌥W")
     let current = KeyboardLayout.current()
     let codes = ShortcutAction.allCases.compactMap(\.standard).map { current.code(for: $0) }
-    #expect(Set(codes).count == 3)
+    #expect(Set(codes).count == 5)
+    #expect(ShortcutAction.pinArea.standard?.label == "⌃⌥F")
+    #expect(ShortcutAction.pinClipboard.standard?.label == "⌃⌥P")
+}
+
+@Test @MainActor func pinPreviewLeavesEditorShortcutsAlone() {
+    let pins = Hotkeys(actions: ShortcutAction.pinActions)
+    #expect(pins.actions == [.pinArea, .pinClipboard, .togglePins])
+    #expect(pins.actions.compactMap(\.standard).map(\.label) == ["⌃⌥F", "⌃⌥P"])
+    for action in [ShortcutAction.region, .pointer, .clipboard, .repeatRegion, .display] {
+        #expect(pins.shortcut(action) == nil)
+    }
+    #expect(Hotkeys().actions == ShortcutAction.allCases)
+}
+
+@Test @MainActor func recordedCaptureKeyStaysAtItsPhysicalPosition() throws {
+    let canary = KeyboardLayout(characters: [3: "t", 4: "f", 17: "k"])
+    let ansi = KeyboardLayout(characters: [3: "f", 17: "t"])
+    let recorded = Shortcut(3, "T", [.command, .shift], physical: true)
+    let restored = try JSONDecoder().decode(Shortcut.self, from: JSONEncoder().encode(recorded))
+    #expect(canary.label(for: restored) == "⇧⌘T")
+    #expect(ansi.label(for: restored) == "⇧⌘F")
+    #expect(canary.code(for: restored) == 3)
+    #expect(ansi.code(for: restored) == 3)
+    let old = try JSONDecoder().decode(Shortcut.self, from: Data(#"{"key":3,"name":"T","modifiers":768}"#.utf8))
+    #expect(ansi.code(for: old) == 17)
+    #expect(canary.code(for: old) == 3)
+}
+
+@Test @MainActor func holdingTheShortcutIsOnlyOnePress() throws {
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let keys = Hotkeys(actions: ShortcutAction.pinActions, defaults: defaults)
+    keys.pinShortcutsEnabled = true
+    var presses = 0
+    keys.perform = { _ in presses += 1 }
+    keys.handle(.pinArea, down: true)
+    keys.handle(.pinArea, down: true)
+    #expect(presses == 1)
+    keys.handle(.pinArea, down: false)
+    keys.handle(.pinArea, down: true)
+    #expect(presses == 2)
+    keys.suspend()
+    keys.handle(.pinArea, down: true)
+    #expect(presses == 2)
+}
+
+@Test @MainActor func pinShortcutsRequireOptInAndRememberAssignments() throws {
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let keys = Hotkeys(defaults: defaults)
+    var fired: [ShortcutAction] = []
+    keys.perform = { fired.append($0) }
+    #expect(!keys.pinShortcutsEnabled)
+    for action in keys.actions {
+        #expect(keys.isEnabled(action) == !action.isPin)
+        keys.handle(action, down: true)
+        keys.handle(action, down: false)
+    }
+    #expect(fired == [.region, .pointer, .clipboard])
+    let custom = Shortcut(4, "F", [.command, .shift], physical: true)
+    keys.pinShortcutsEnabled = true
+    keys.set(.pinArea, to: custom)
+    keys.set(.pinClipboard, to: nil)
+    keys.set(.togglePins, to: Shortcut(9, "V", [.command, .shift]))
+    keys.handle(.pinArea, down: true)
+    keys.handle(.pinClipboard, down: true)
+    keys.handle(.togglePins, down: true)
+    #expect(fired.suffix(2) == [.pinArea, .togglePins])
+    keys.disabled = true
+    #expect(keys.pinShortcutsEnabled && !keys.isEnabled(.pinArea) && !keys.isEnabled(.region))
+    keys.disabled = false
+    #expect(keys.isEnabled(.pinArea) && keys.isEnabled(.region))
+    keys.pinShortcutsEnabled = false
+    fired.removeAll()
+    keys.handle(.pinArea, down: true)
+    keys.handle(.togglePins, down: true)
+    keys.handle(.region, down: true)
+    #expect(fired == [.region])
+    keys.pinShortcutsEnabled = true
+    keys.handle(.region, down: true)
+    #expect(fired == [.region]) // Still held through a pin-only settings change.
+    keys.pinShortcutsEnabled = false
+    let relaunched = Hotkeys(defaults: defaults)
+    #expect(!relaunched.pinShortcutsEnabled && relaunched.isEnabled(.region))
+    #expect(relaunched.shortcut(.pinArea) == custom)
+    #expect(relaunched.shortcut(.pinClipboard) == nil)
+    relaunched.pinShortcutsEnabled = true
+    let preview = Hotkeys(actions: ShortcutAction.pinActions, defaults: defaults)
+    #expect(preview.isEnabled(.pinArea) && !preview.isEnabled(.region))
+    #expect(preview.shortcut(.pinArea) == custom)
+    preview.pinShortcutsEnabled = false
+    preview.reset()
+    #expect(!preview.pinShortcutsEnabled)
+    #expect(preview.shortcut(.pinArea) == ShortcutAction.pinArea.standard)
+}
+
+// Use uncommon function keys in an opted-in GUI session, without touching the
+// developer's shortcut defaults or sending keystrokes to other applications.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowPinSwitchReleasesOnlyPinKeys() throws {
+    _ = NSApplication.shared
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let keys = Hotkeys(actions: [.region, .pinArea, .pinClipboard, .togglePins], defaults: defaults)
+    let codes = [kVK_F16, kVK_F17, kVK_F18, kVK_F19]
+    for (i, action) in keys.actions.enumerated() {
+        keys.set(action, to: Shortcut(codes[i], "F\(16 + i)",
+                                    [.command, .option, .control, .shift], physical: true))
+    }
+    keys.start()
+    defer { keys.stop() }
+    let settings = SettingsWindow(hotkeys: keys)
+    let window = try #require(settings.window)
+    defer { window.close() }
+    let buttons = try #require(window.contentView?.subviews.compactMap { $0 as? NSButton })
+    let toggle = try #require(buttons.first { $0.title == String(localized: "Use pin shortcuts", bundle: .sketto) })
+    let editor = try #require(buttons.first { $0.title == keys.label(.region) })
+    let pin = try #require(buttons.first { $0.title == keys.label(.pinArea) })
+    #expect(toggle.state == .off && editor.isEnabled && !pin.isEnabled)
+    #expect(!keys.hint(.region).isEmpty)
+    for action in ShortcutAction.pinActions {
+        #expect(keys.hint(action).isEmpty && !keys.conflict(action))
+    }
+    toggle.performClick(nil)
+    #expect(toggle.state == .on && editor.isEnabled && pin.isEnabled)
+    for action in keys.actions { #expect(!keys.hint(action).isEmpty) }
+    toggle.performClick(nil)
+    #expect(toggle.state == .off && editor.isEnabled && !pin.isEnabled)
+    #expect(!keys.hint(.region).isEmpty)
+    for action in ShortcutAction.pinActions {
+        #expect(keys.hint(action).isEmpty && !keys.conflict(action))
+    }
+    let app = AppDelegate()
+    app.hotkeys = keys
+    let item = try #require(app.statusMenu().items.first)
+    #expect(item.title == ShortcutAction.pinArea.name && item.isEnabled)
+    toggle.performClick(nil)
+    #expect(pin.isEnabled && !keys.hint(.pinArea).isEmpty)
+    #expect(app.statusMenu().items.first?.title.contains(keys.hint(.pinArea)) == true)
 }
 
 @Test @MainActor func toolKeysDoNotAffectDrawingHistory() throws {

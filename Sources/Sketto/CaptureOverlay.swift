@@ -3,6 +3,8 @@ import AppKit
 private final class SelectionPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    // A selector covers the entire display, including the menu bar and Dock.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 @MainActor
@@ -31,8 +33,8 @@ final class CaptureOverlay {
             }) else { continue }
             let panel = SelectionPanel(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
                                        backing: .buffered, defer: false)
-            panel.level = .screenSaver
             panel.isFloatingPanel = true
+            panel.level = .screenSaver
             panel.hidesOnDeactivate = false
             panel.acceptsMouseMovedEvents = true
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]

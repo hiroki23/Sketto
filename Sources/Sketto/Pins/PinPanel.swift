@@ -1,0 +1,288 @@
+import AppKit
+
+// A floating image knows nothing about Sketto documents, tools or history.
+final class PinPanel: NSPanel {
+    enum Action { case edit, copy, save, close }
+    let image: CGImage
+    private(set) var placement: PinPlacement
+    private let perform: (Action) -> Void
+    private let controls = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 192, height: 38),
+                                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    private var hideTask: Task<Void, Never>?
+    private var dragOffset: CGPoint?
+    private var dragging = false
+    private var menuOpen = false
+    private var zoomButtons = [NSButton]()
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    init(image: CGImage, title: String, placement: PinPlacement, perform: @escaping (Action) -> Void) {
+        self.image = image
+        self.placement = placement
+        self.perform = perform
+        super.init(contentRect: placement.frame, styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        self.title = title
+        for panel in [self, controls] {
+            panel.isReleasedWhenClosed = false
+            panel.isFloatingPanel = true
+            panel.level = .floating
+            panel.hidesOnDeactivate = false
+            panel.becomesKeyOnlyIfNeeded = true
+            panel.isExcludedFromWindowsMenu = true
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = true
+            panel.animationBehavior = .none
+        }
+        let view = PinSurface(frame: placement.frame.size.rect)
+        view.panel = self
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.image)
+        view.setAccessibilityLabel(title)
+        contentView = view
+        buildControls()
+        applyPlacement()
+    }
+
+    private func buildControls() {
+        let bar = PinSurface(frame: controls.frame.size.rect)
+        bar.panel = self
+        controls.contentView = bar
+        let items: [(String, String, () -> Void)] = [
+            ("minus", String(localized: "Zoom Out", bundle: .sketto), { [weak self] in self?.zoom(by: 0.8) }),
+            ("plus", String(localized: "Zoom In", bundle: .sketto), { [weak self] in self?.zoom(by: 1.25) }),
+            ("doc.on.doc", String(localized: "Copy Image", bundle: .sketto), { [weak self] in self?.perform(.copy) }),
+            ("pencil", String(localized: "Edit", bundle: .sketto), { [weak self] in self?.perform(.edit) }),
+            ("ellipsis", String(localized: "Pin Options", bundle: .sketto), { [weak self] in self?.showMenu() }),
+            ("xmark", String(localized: "Close", bundle: .sketto), { [weak self] in self?.perform(.close) })
+        ]
+        for (index, item) in items.enumerated() {
+            let button = ActionButton("", icon: item.0, help: item.1, action: item.2)
+            button.bezelStyle = .accessoryBarAction
+            button.showsBorderOnlyWhileMouseInside = true
+            if item.0 == "minus" || item.0 == "plus" { zoomButtons.append(button) }
+            bar.put(button, 3 + 31 * CGFloat(index), 4, 31, 30)
+        }
+    }
+
+    private var availableFrame: CGRect {
+        (NSScreen.screens.first { $0.frame.contains(placement.frame.center) } ?? screen ?? NSScreen.main)?.visibleFrame
+            ?? placement.frame
+    }
+
+    func fitToScreen() {
+        placement.constrain(to: availableFrame)
+        applyPlacement()
+    }
+
+    private func applyPlacement() {
+        let behavior: NSWindow.CollectionBehavior = placement.allSpaces
+            ? [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle] : [.fullScreenAuxiliary, .ignoresCycle]
+        if collectionBehavior != behavior {
+            collectionBehavior = behavior
+            controls.collectionBehavior = behavior
+        }
+        updateOpacity()
+        zoomButtons.forEach { $0.isEnabled = !placement.locked }
+        setFrame(placement.frame, display: true)
+        if controls.isVisible { positionControls() }
+    }
+
+    private func positionControls() {
+        let screen = availableFrame, size = controls.frame.size
+        let x = min(screen.maxX - size.width, max(screen.minX, frame.midX - size.width / 2))
+        let below = frame.minY - size.height - 4
+        let y = below >= screen.minY ? below : min(screen.maxY - size.height, frame.maxY + 4)
+        controls.setFrameOrigin(CGPoint(x: x, y: y))
+    }
+
+    // The toolbar is a separate child so the invisible area never blocks clicks.
+    fileprivate func entered() {
+        hideTask?.cancel()
+        guard !dragging, !ignoresMouseEvents, isVisible, !controls.isVisible else { return }
+        positionControls()
+        addChildWindow(controls, ordered: .above)
+        controls.orderFrontRegardless()
+    }
+
+    fileprivate func exited() {
+        hideTask?.cancel()
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 180_000_000)
+            guard !Task.isCancelled, let self, !self.menuOpen else { return }
+            let point = NSEvent.mouseLocation
+            if !self.frame.contains(point) && !self.controls.frame.contains(point) { self.hideControls() }
+        }
+    }
+
+    private func hideControls() {
+        hideTask?.cancel()
+        if controls.parent === self { removeChildWindow(controls) }
+        controls.orderOut(nil)
+    }
+
+    func hidePin() {
+        dragOffset = nil
+        dragging = false
+        updateOpacity()
+        hideControls()
+        orderOut(nil)
+    }
+
+    private func updateOpacity() {
+        let moving = UserDefaults.standard.object(forKey: "pinDragOpacity") as? Double ?? 0.7
+        alphaValue = dragging ? min(placement.opacity, moving) : placement.opacity
+    }
+
+    func setClickThrough(_ enabled: Bool) {
+        let releaseKeyboard = enabled && isKeyWindow && isVisible
+        if enabled { hideControls() }
+        if releaseKeyboard { orderOut(nil) }
+        ignoresMouseEvents = enabled
+        if releaseKeyboard { orderFrontRegardless() }
+    }
+
+    func zoom(by factor: CGFloat) {
+        placement.zoom(by: factor, in: availableFrame)
+        applyPlacement()
+    }
+
+    private func showMenu() {
+        let menu = NSMenu()
+        menu.pick(String(localized: "Edit", bundle: .sketto), icon: "pencil") { [weak self] in self?.perform(.edit) }
+        menu.pick(String(localized: "Copy Image", bundle: .sketto), "c", icon: "doc.on.doc") { [weak self] in self?.perform(.copy) }
+        menu.pick(String(localized: "Save PNG…", bundle: .sketto), "s", icon: "square.and.arrow.down") { [weak self] in self?.perform(.save) }
+        menu.line()
+        let canZoom = { [weak self] in self?.placement.locked == false }
+        menu.pick(String(localized: "Zoom In", bundle: .sketto), "+", enabled: canZoom) { [weak self] in self?.zoom(by: 1.25) }
+        menu.pick(String(localized: "Zoom Out", bundle: .sketto), "-", enabled: canZoom) { [weak self] in self?.zoom(by: 0.8) }
+        menu.pick(String(localized: "Reset Pin", bundle: .sketto), "0") { [weak self] in
+            guard let self else { return }
+            self.placement.reset(in: self.availableFrame)
+            self.applyPlacement()
+        }
+        menu.line()
+        menu.pick(String(localized: "Show on All Spaces", bundle: .sketto)) { [weak self] in
+            self?.placement.allSpaces.toggle()
+            self?.applyPlacement()
+        }.state = placement.allSpaces ? .on : .off
+        menu.pick(String(localized: "Lock Position", bundle: .sketto)) { [weak self] in
+            self?.placement.locked.toggle()
+            self?.applyPlacement()
+        }.state = placement.locked ? .on : .off
+        menu.pick(String(localized: "Click Through (restore in Capture)", bundle: .sketto)) { [weak self] in
+            self?.setClickThrough(true)
+        }
+        menu.line()
+        menu.pick(String(localized: "Close", bundle: .sketto), "w") { [weak self] in self?.perform(.close) }
+        menuOpen = true
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        menuOpen = false
+        exited()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) { showMenu(); return }
+        if event.clickCount == 2 {
+            perform(UserDefaults.standard.bool(forKey: "pinDoubleClickEdits") ? .edit : .close)
+            return
+        }
+        if isVisible { orderFrontRegardless() }
+        dragOffset = event.locationInWindow
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let dragOffset, !placement.locked else { return }
+        let point = convertPoint(toScreen: event.locationInWindow) - dragOffset
+        if !dragging {
+            guard (point - frame.origin).length > 2 else { return }
+            dragging = true
+            updateOpacity()
+            hideControls()
+        }
+        setFrameOrigin(point)
+        placement.frame.origin = frame.origin
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard dragOffset != nil else { return }
+        dragOffset = nil
+        if dragging {
+            dragging = false
+            fitToScreen()
+        } else {
+            // Only an explicit click routes keyboard shortcuts to the pin.
+            makeKey()
+        }
+        entered()
+    }
+
+    override func rightMouseDown(with event: NSEvent) { showMenu() }
+    override func magnify(with event: NSEvent) { zoom(by: 1 + event.magnification) }
+    override func scrollWheel(with event: NSEvent) {
+        let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.003 : 0.05)
+        placement.opacity = min(1, max(0.15, placement.opacity + delta))
+        updateOpacity()
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard isKeyWindow, event.modifierFlags.intersection([.command, .option, .control]) == .command
+        else { return super.performKeyEquivalent(with: event) }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case "c": perform(.copy)
+        case "s": perform(.save)
+        case "w": perform(.close)
+        case "+", "=": zoom(by: 1.25)
+        case "-": zoom(by: 0.8)
+        case "0":
+            placement.reset(in: availableFrame)
+            applyPlacement()
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { perform(.close) }
+        else if event.keyCode == 36 { perform(.edit) }
+        else { super.keyDown(with: event) }
+    }
+}
+
+private final class PinSurface: NSView {
+    weak var panel: PinPanel?
+    private var tracking: NSTrackingArea?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let panel else { return }
+        if window === panel {
+            guard let context = NSGraphicsContext.current?.cgContext else { return }
+            context.interpolationQuality = .high
+            context.draw(panel.image, in: bounds)
+        } else {
+            NSColor.windowBackgroundColor.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .mouseEnteredAndExited, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        tracking = area
+    }
+    override func mouseEntered(with event: NSEvent) { panel?.entered() }
+    override func mouseExited(with event: NSEvent) { panel?.exited() }
+    override func mouseDown(with event: NSEvent) { if window === panel { panel?.mouseDown(with: event) } }
+    override func mouseDragged(with event: NSEvent) { if window === panel { panel?.mouseDragged(with: event) } }
+    override func mouseUp(with event: NSEvent) { if window === panel { panel?.mouseUp(with: event) } }
+    override func rightMouseDown(with event: NSEvent) { panel?.rightMouseDown(with: event) }
+    override func magnify(with event: NSEvent) { panel?.magnify(with: event) }
+    override func scrollWheel(with event: NSEvent) { panel?.scrollWheel(with: event) }
+}

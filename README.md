@@ -48,6 +48,8 @@ To uninstall or switch to the cask, quit Sketto, remove the shortcut you created
 
 ## Try it
 
+Open Sketto from Finder, Spotlight, or a launcher to bring the editor to the front. If no editor is open, Sketto opens a new canvas. You can also click the viewfinder in the menu bar and choose **Show Sketto**.
+
 Choose **Help → Open Sample Document**. Drag a numbered step, move an arrow, or double-click the heading to edit it. The sample opens as a new document and requires no screen recording permission.
 
 Sketto uses the first supported language in your macOS language preferences. English and Japanese are available. English is the fallback. To choose a language for Sketto alone, use **System Settings → General → Language & Region → Applications**.
@@ -67,7 +69,24 @@ Window capture includes visible window controls. To capture just the image, copy
 - Use **Sketto → Settings** (`⌘,`) to change or disable shortcuts. You can also assign keys for the entire screen or the last selection. Red shortcuts are already in use.
 - The Capture dropdown and menu bar icon offer timed capture, menu capture, and camera input. Choosing **Capture Window Under Pointer** from a menu gives you two seconds to move the pointer.
 - Open files with `⌘O`, drag them onto the canvas, or use **Open With** in Finder. Apps that support macOS Services can send a selection to **Services → Edit in Sketto**.
-- Closing the last window keeps the menu bar icon available. Quit with `⌘Q`.
+- Closing or pinning the last editor window removes Sketto from the Dock. The menu bar icon, floating images and shortcuts stay available. Choose **Quit Sketto** in the menu bar or press `⌘Q` in the editor to quit the whole app.
+- In **Settings → Startup and Dock**, enable **Open in the menu bar at login** to start without opening an editor when you sign in. If macOS asks for approval, allow Sketto in System Settings. Turn off **Show in Dock only while editing** to keep the Dock icon visible. Use **Pin Settings…** to configure floating images.
+
+## Pin an image
+
+Choose **Capture → Capture and Pin** to keep a screenshot in view while you work. Drag across any part of the screen, including the Dock. Press Space to pick a window or Esc to cancel. Sketto hides your pins during selection and restores them afterward. To pin the current editor page, click the pin beside Copy Image or press `⌥⌘P`.
+
+Global pin shortcuts are off by default. Enable **Settings → Use pin shortcuts** to capture and pin with `⌃⌥F`, pin a copied image with `⌃⌥P`, or assign a key to show and hide all pins. Turning this option off releases those keys and remembers your assignments. The Capture menu and regular screenshot shortcuts remain available.
+
+By default, Capture and Pin uses the macOS screenshot selector. Holding Control when you finish sends the screenshot to the clipboard. If you enable **Include the pointer in screenshots**, Sketto uses its own selector to capture the pointer.
+
+- Press the capture shortcut once to show the image on all Spaces. Press it again before finishing the selection to limit the image to the current Space. A custom **Capture and Pin** shortcut follows the physical key when switching keyboard layouts.
+- Drag to move, pinch to zoom, or scroll over the image to adjust opacity. Dragging temporarily reduces opacity. Right-click for more options, including **Save PNG**, position locking and display across Spaces.
+- Double-click to close. To edit, hover and click the pencil, or click the image and press Return. Pin it again to return to its previous position. Sketto keeps the document and undo history while you switch views.
+- Click a pin to use `⌘C` to copy, `⌘S` to save a PNG or Esc to close. Copy and PNG export include annotations at full resolution, regardless of the pin’s size or opacity.
+- **Click Through** lets you interact with the app underneath. Choose **Capture → Turn Off Click Through for All Pins** to regain control. The Capture menu also lets you show or hide all pins. You can assign a shortcut for this in Settings.
+
+Pins are temporary. Closing an unedited capture or quitting Sketto removes it. Save an editable document from the editor to keep annotations for later.
 
 ## Annotate
 
@@ -125,7 +144,8 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 
 | Command | Purpose |
 | --- | --- |
-| `make try-app` | Open the editable sample in Sketto Preview with separate preferences. The preview leaves global shortcuts, Services, and file associations to the installed app. Quit the preview before rebuilding. |
+| `make try-app` | Open the editable sample in Sketto Preview (Sample). It has its own name and preferences, and leaves login items, global shortcuts, Services, and file associations alone. Quit the preview before rebuilding. |
+| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Open the resident preview with a blank editor, overlapping squares in the menu bar and a blue Dock icon with a yellow P badge. Enable **Use pin shortcuts** in Preview settings to try global pin shortcuts. The installed app keeps its regular shortcuts. To try login and launcher behavior, build in a stable location with `PREVIEW_APP="$HOME/Applications/SkettoPreview.app"`. Turn off login in Preview settings before removing it. |
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |

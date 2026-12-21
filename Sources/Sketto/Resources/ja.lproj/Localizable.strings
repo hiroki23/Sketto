@@ -23,6 +23,7 @@
 "Cancel" = "キャンセル";
 "Cancel Capture" = "撮影をキャンセル";
 "Canceled." = "キャンセルしました。";
+"Capture and Pin" = "撮影してピン留め";
 "Capture" = "撮影";
 "Capture Area" = "範囲を選んで撮影";
 "Capture Entire Screen" = "画面全体";
@@ -41,6 +42,7 @@
 "Clear Annotations" = "注釈のクリア";
 "Clear Menu" = "メニューを消去";
 "Clear shortcut for %@" = "%@の割り当てを解除";
+"Click Through (restore in Capture)" = "クリックを透過（「撮影」メニューで解除）";
 "Click a shortcut to change it. Keep Sketto open to use shortcuts." = "変更するキーをクリックしてください。アプリの起動中に使えます。";
 "Click a window   Space for an area   Esc to cancel" = "クリックでウインドウを撮影　Space 範囲選択　esc 取消";
 "Click to type   Double-click to edit   ⌘↩ Done" = "クリックで入力　ダブルクリックで再編集　⌘↩ で確定";
@@ -88,6 +90,8 @@
 "Ellipse" = "楕円";
 "Enable shortcuts" = "チェックを入れる";
 "Enable shortcuts while using other apps" = "ほかのアプリを使用中もショートカットを有効にする";
+"Use pin shortcuts" = "ピン用のショートカットを使う";
+"You can still pin images from the Capture menu." = "ショートカットがオフでも「撮影」メニューからピン留めできます。";
 "Enter Full Screen" = "フルスクリーンにする";
 "Enter the canvas size in pixels." = "キャンバスの大きさをピクセルで指定します。";
 "Expand Canvas" = "キャンバスの拡張";
@@ -124,6 +128,7 @@
 "Light Blue" = "水色";
 "Line" = "線";
 "Line width" = "線の太さ";
+"Lock Position" = "位置を固定";
 "Lock aspect ratio" = "縦横比を固定";
 "Medium" = "中";
 "Minimize" = "しまう";
@@ -165,6 +170,22 @@
 "Pen" = "ペン";
 "Perfect" = "完璧";
 "Pick an action" = "項目を選ぶ";
+"Pin Image" = "画像をピン留め";
+"Pin Image  ⌥⌘P" = "画像をピン留め　⌥⌘P";
+"Pin Options" = "ピンのオプション";
+"Pin Settings…" = "ピン留めの設定…";
+"Pin Settings" = "ピン留めの設定";
+"Startup and Dock" = "起動とDock";
+"Show in Dock only while editing" = "編集ウインドウがあるときだけDockに表示";
+"Open in the menu bar at login" = "ログイン時にメニューバーで起動";
+"Allow in System Settings" = "システム設定で許可が必要です";
+"All Spaces" = "すべてのデスクトップ";
+"Current Space" = "現在のデスクトップのみ";
+"Press shortcut once" = "ショートカットを1回押す";
+"Press shortcut twice" = "ショートカットを2回押す";
+"Double-click an image" = "画像をダブルクリック";
+"Opacity while dragging" = "ドラッグ中の不透明度";
+"Pin from Clipboard" = "クリップボードからピン留め";
 "Pin tool options" = "サブツールを固定";
 "Pink" = "ピンク";
 "Pixelate" = "モザイク";
@@ -184,6 +205,7 @@
 "Redo  ⇧⌘Z" = "やり直す　⇧⌘Z";
 "Rejected" = "却下";
 "Reset Defaults" = "標準に戻す";
+"Reset Pin" = "ピンの位置・サイズ・不透明度を戻す";
 "Resize" = "サイズ変更";
 "Resize Image" = "画像サイズを変更";
 "Resize or Move" = "サイズ・位置を変更";
@@ -193,6 +215,7 @@
 "Rotate Left" = "左に回転";
 "Rotate Right" = "右に回転";
 "Rounded Rectangle" = "角丸長方形";
+"Save PNG…" = "PNGで保存…";
 "Save" = "保存";
 "Save As…" = "別名で保存…";
 "Save Sketto Document" = "Sketto書類を保存";
@@ -214,9 +237,12 @@
 "Shortcuts in red are in use. Choose another key combination." = "赤色のキーは使用中です。別の組み合わせを指定してください。";
 "Show All" = "すべてを表示";
 "Show Sketto" = "Skettoを表示";
+"Show on All Spaces" = "すべての操作スペースで表示";
+"Show/Hide All Pins" = "すべてのピンの表示／非表示";
 "Sketto Document (Editable)" = "Sketto 書類（再編集用）";
 "Sketto Help" = "Skettoの使い方";
 "Sketto Settings" = "Sketto 設定";
+"Sketto Preview Settings" = "Sketto Preview 設定";
 "Sketto can’t open password-protected PDFs." = "パスワード保護されたPDFは開けません。";
 "Sketto couldn’t connect to the camera." = "カメラに接続できません。";
 "Sketto couldn’t copy the image." = "コピーできませんでした。";
@@ -245,6 +271,7 @@
 "Tool Size" = "選択中のツールのサイズ";
 "Tools" = "ツール";
 "Transparent background" = "背景を透明にする";
+"Turn Off Click Through for All Pins" = "すべてのピンのクリック透過を解除";
 "Undo" = "取り消す";
 "Undo  ⌘Z" = "取り消す　⌘Z";
 "Untitled" = "名称未設定";
@@ -259,6 +286,9 @@
 "Zoom Out" = "縮小";
 "Zoom to Fit" = "ウインドウに合わせる";
 "help.guide" = "%@　範囲を撮影。Spaceでウインドウに切り替え\n%@　ポインタ下のウインドウを取り込む\n%@　コピーした画像を開く\n\nA 矢印　T 文字　R 長方形　U 角丸　O 楕円\nL 線　M ペン　I 蛍光ペン　S スタンプ　N 連番\nX モザイク　B 黒塗り　K 切り取り　V 選択\n\n次の注釈の色とサイズは左下で設定します。注釈を選んで右下の「…」を押すか、右クリックすると個別に編集できます。\n\n⇧で方向を固定、⌥で矢印の向きを反転。注釈をクリックして選択し、そのまま移動できます。文字やスタンプのラベルはダブルクリックで編集、⌘↩で確定します。\n\n⇧⌘C 画像をコピー　⌘E 書き出し　⌘S 再編集用に保存\n下のタブから画像をほかのアプリへドラッグできます。";
+"Optional pin shortcuts" = "ピン用のキー（初期オフ）";
+"⌃⌥F    Capture and pin" = "⌃⌥F    撮影してピン留め";
+"⌃⌥P    Pin from clipboard" = "⌃⌥P    コピーした画像をピン留め";
 "⌃⌥S    Select an area" = "⌃⌥S    範囲を選んで撮影";
 "⌃⌥V    Edit from clipboard" = "⌃⌥V    コピーした画像を編集";
 "⌃⌥W   Capture a window" = "⌃⌥W   ポインタ下のウインドウを編集";

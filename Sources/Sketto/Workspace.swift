@@ -141,6 +141,7 @@ final class HeaderBar: BarView {
     let recent = GlyphButton("clock.arrow.circlepath", help: String(localized: "Open Recent", bundle: .sketto))
     let snap = CaptureButton(dropdown: false)
     let modes = CaptureButton(dropdown: true)
+    let pin = GlyphButton("pin", help: String(localized: "Pin Image  ⌥⌘P", bundle: .sketto))
     let copy = GlyphButton("doc.on.doc", help: String(localized: "Copy Image  ⇧⌘C", bundle: .sketto))
     let save = GlyphButton("square.and.arrow.down", help: String(localized: "Export  ⌘E", bundle: .sketto))
     let share = GlyphButton("square.and.arrow.up", help: String(localized: "Share", bundle: .sketto))
@@ -153,13 +154,13 @@ final class HeaderBar: BarView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         cropApply.bezelColor = NSColor.controlAccentColor
-        [open, paste, recent, snap, modes, copy, save, share, cropCancel, cropApply, resize, cropSize].forEach { addSubview($0) }
+        [open, paste, recent, snap, modes, pin, copy, save, share, cropCancel, cropApply, resize, cropSize].forEach { addSubview($0) }
         setCrop(nil)
     }
     required init?(coder: NSCoder) { fatalError() }
     func setCrop(_ crop: CGRect?) {
         cropping = crop != nil
-        [open, paste, recent, snap, modes, copy, save, share].forEach { $0.isHidden = cropping }
+        [open, paste, recent, snap, modes, pin, copy, save, share].forEach { $0.isHidden = cropping }
         [cropCancel, cropApply, resize, cropSize].forEach { $0.isHidden = !cropping }
         if let crop { cropSize.stringValue = crop.size.label + " px" }
     }
@@ -169,7 +170,7 @@ final class HeaderBar: BarView {
         for (i, button) in [open, paste, recent].enumerated() {
             button.frame = CGRect(x: 12 + CGFloat(i) * 39, y: 6, width: 37, height: 37)
         }
-        for (i, button) in [share, save, copy].enumerated() {
+        for (i, button) in [share, save, copy, pin].enumerated() {
             button.frame = CGRect(x: w - 49 - CGFloat(i) * 39, y: 6, width: 37, height: 37)
         }
         snap.frame = CGRect(x: floor(w / 2) - 91, y: 8, width: 148, height: 33)
