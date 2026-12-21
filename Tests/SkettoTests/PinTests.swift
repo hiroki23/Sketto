@@ -177,6 +177,23 @@ import Testing
 }
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowPreviewSampleUsesCaptureFocusWithoutRecording() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    defer { app.pins.removeAll() }
+    let title = String(localized: "Pin Sample Image", bundle: .sketto)
+    #expect(app.captureMenu().item(withTitle: title) == nil)
+    let previous = app.captures.previous
+    app.openExample(asPin: true)
+    let sample = try #require(app.pins.panels.first)
+    #expect(sample.isVisible && sample.isKeyWindow)
+    #expect(!app.captures.busy && app.captures.previous == previous)
+    #expect(!app.hasOpenEditor)
+    sample.performClose(nil)
+    #expect(!app.pins.hasPins)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
 @MainActor func captureOwnWindowPinFocusSkipsHiddenAndClickThroughPanels() throws {
     _ = NSApplication.shared
     let app = AppDelegate()

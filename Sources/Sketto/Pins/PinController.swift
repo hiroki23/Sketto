@@ -40,6 +40,11 @@ final class PinController {
         capture.representedObject = ShortcutAction.pinArea
         let paste = menu.pick(ShortcutAction.pinClipboard.name, icon: "doc.on.clipboard") { [weak self] in self?.paste() }
         paste.representedObject = ShortcutAction.pinClipboard
+        if app.isPreview {
+            menu.pick(String(localized: "Pin Sample Image", bundle: .sketto), icon: "photo") { [weak self] in
+                self?.app.openExample(asPin: true)
+            }
+        }
         let visibility = menu.pick(ShortcutAction.togglePins.name, icon: "eye",
                                    enabled: { [weak self] in self?.hasPins == true }) { [weak self] in
             self?.toggleVisibility()

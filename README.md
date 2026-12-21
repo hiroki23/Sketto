@@ -153,6 +153,8 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 | `make preview` | Generate the editable sample, editor screenshot, and animated demo in `.claude/tmp/preview/` using the editor’s own controls. |
 | `make check` | Run the tests, build the app, and verify its signature. |
 
+In either preview, choose **Capture → Pin Sample Image** to try the pin shortcuts with a bundled image. This works without screen recording permission.
+
 ## Add a language
 
 Copy [en.lproj](Sources/Sketto/Resources/en.lproj) to a sibling folder named for the locale, such as `fr.lproj`. Translate the values in `Localizable.strings`, `InfoPlist.strings`, and `ServicesMenu.strings`. Keep keys and format arguments intact. Use positional arguments such as `%2$@` if the word order changes.
