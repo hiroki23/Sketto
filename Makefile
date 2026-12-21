@@ -1,4 +1,5 @@
 APP := build/Sketto.app
+APP_ICON := build/AppIcon.icns
 CONFIG ?= release
 SWIFT_BUILD_FLAGS ?= -c $(CONFIG)
 IDENTITY ?= -
@@ -10,12 +11,12 @@ LOCALES := $(wildcard Sources/Sketto/Resources/*.lproj)
 .PHONY: all app dmg run test test-window preview check try-app
 all: app
 
-app: build/AppIcon.icns
+app: $(APP_ICON)
 	swift build $(SWIFT_BUILD_FLAGS) --product Sketto
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp "$$(swift build $(SWIFT_BUILD_FLAGS) --show-bin-path)/Sketto" $(APP)/Contents/MacOS/Sketto
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
-	cp build/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
+	cp $(APP_ICON) $(APP)/Contents/Resources/AppIcon.icns
 	cp -R $(LOCALES) $(APP)/Contents/Resources/
 	plutil -lint $(APP)/Contents/Resources/*.lproj/*.strings
 	cp LICENSE $(APP)/Contents/Resources/LICENSE
@@ -25,7 +26,7 @@ app: build/AppIcon.icns
 
 # Keep local acceptance builds independent of the installed editor.
 try-app:
-	$(MAKE) app APP=$(PREVIEW_APP)
+	$(MAKE) app APP=$(PREVIEW_APP) APP_ICON=build/PreviewIcon.icns
 	plutil -replace CFBundleIdentifier -string io.github.hiroki23.Sketto.preview $(PREVIEW_APP)/Contents/Info.plist
 	plutil -replace CFBundleName -string "Sketto Preview" $(PREVIEW_APP)/Contents/Info.plist
 	plutil -replace CFBundleDisplayName -string "Sketto Preview" $(PREVIEW_APP)/Contents/Info.plist
@@ -42,10 +43,10 @@ endif
 dmg: app
 	sh Scripts/BuildDMG.sh
 
-build/AppIcon.icns: Scripts/Icon.swift
-	mkdir -p .claude/tmp/AppIcon.iconset build
-	swift Scripts/Icon.swift .claude/tmp/AppIcon.iconset
-	iconutil -c icns .claude/tmp/AppIcon.iconset -o $@
+build/AppIcon.icns build/PreviewIcon.icns: build/%.icns: Scripts/Icon.swift
+	mkdir -p .claude/tmp/$*.iconset build
+	swift Scripts/Icon.swift .claude/tmp/$*.iconset $(if $(filter PreviewIcon,$*),--preview)
+	iconutil -c icns .claude/tmp/$*.iconset -o $@
 
 test:
 	swift test
