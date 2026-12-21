@@ -12,7 +12,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     private var recording: ShortcutAction?
     private var monitor: Any?
 
-    init(hotkeys: Hotkeys) {
+    init(hotkeys: Hotkeys, menuBarApp: AppDelegate? = nil) {
         self.hotkeys = hotkeys
         let shortcutsBottom = 81 + CGFloat(hotkeys.actions.count * 36)
         let frame = CGRect(x: 0, y: 0, width: 496, height: shortcutsBottom + 191)
@@ -48,6 +48,14 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             self?.refresh()
         }
         root.put(reset, 320, shortcutsBottom + 32, 146, 31)
+        if let menuBarApp {
+            let behavior = ActionButton(String(localized: "Menu Bar and Pins…", bundle: .sketto)) { [weak self, weak menuBarApp] in
+                guard let self, let window = self.window, let menuBarApp else { return }
+                self.stopRecording()
+                PinSettings.present(on: window, app: menuBarApp)
+            }
+            root.put(behavior, 22, shortcutsBottom + 32, 215, 31)
+        }
         let line = NSBox()
         line.boxType = .separator
         root.put(line, 24, shortcutsBottom + 72, 448, 1)
@@ -72,7 +80,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
 
     private func refresh() {
         for (a, button) in fields {
-            button.title = recording == a ? String(localized: "Press keys…", bundle: .sketto) : (hotkeys.shortcut(a)?.label ?? String(localized: "None", bundle: .sketto))
+            button.title = recording == a ? String(localized: "Press keys…", bundle: .sketto) : (hotkeys.label(a) ?? String(localized: "None", bundle: .sketto))
             button.isEnabled = !hotkeys.disabled
             button.contentTintColor = recording == nil && hotkeys.conflict(a) ? .systemRed : nil
             clear[a]?.isEnabled = !hotkeys.disabled && hotkeys.shortcut(a) != nil
@@ -101,7 +109,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
                   let text = event.characters(byApplyingModifiers: [])?.uppercased(), text.count == 1,
                   text.unicodeScalars.allSatisfy(CharacterSet.alphanumerics.contains)
             else { NSSound.beep(); return nil }
-            let key = Shortcut(Int(event.keyCode), text, flags)
+            let key = Shortcut(Int(event.keyCode), text, flags, physical: action == .pinArea)
             self.stopRecording()
             self.hotkeys.set(action, to: key)
             self.refresh()

@@ -84,7 +84,7 @@ final class PinPanel: NSPanel {
             collectionBehavior = behavior
             controls.collectionBehavior = behavior
         }
-        alphaValue = placement.opacity
+        updateOpacity()
         zoomButtons.forEach { $0.isEnabled = !placement.locked }
         setFrame(placement.frame, display: true)
         if controls.isVisible { positionControls() }
@@ -124,8 +124,16 @@ final class PinPanel: NSPanel {
     }
 
     func hidePin() {
+        dragOffset = nil
+        dragging = false
+        updateOpacity()
         hideControls()
         orderOut(nil)
+    }
+
+    private func updateOpacity() {
+        let moving = UserDefaults.standard.object(forKey: "pinDragOpacity") as? Double ?? 0.7
+        alphaValue = dragging ? min(placement.opacity, moving) : placement.opacity
     }
 
     func setClickThrough(_ enabled: Bool) {
@@ -177,7 +185,10 @@ final class PinPanel: NSPanel {
 
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) { showMenu(); return }
-        if event.clickCount == 2 { perform(.edit); return }
+        if event.clickCount == 2 {
+            perform(UserDefaults.standard.bool(forKey: "pinDoubleClickEdits") ? .edit : .close)
+            return
+        }
         if isVisible { orderFrontRegardless() }
         dragOffset = event.locationInWindow
     }
@@ -188,6 +199,7 @@ final class PinPanel: NSPanel {
         if !dragging {
             guard (point - frame.origin).length > 2 else { return }
             dragging = true
+            updateOpacity()
             hideControls()
         }
         setFrameOrigin(point)
@@ -212,7 +224,7 @@ final class PinPanel: NSPanel {
     override func scrollWheel(with event: NSEvent) {
         let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.003 : 0.05)
         placement.opacity = min(1, max(0.15, placement.opacity + delta))
-        alphaValue = placement.opacity
+        updateOpacity()
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

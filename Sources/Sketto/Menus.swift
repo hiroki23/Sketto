@@ -136,8 +136,12 @@ extension AppDelegate {
 
     var textEditor: NSTextView? { NSApp.keyWindow?.firstResponder as? NSTextView }
 
-    func captureMenu(toolbar: Bool = false) -> NSMenu {
+    func captureMenu(toolbar: Bool = false, pinsFirst: Bool = false) -> NSMenu {
         let menu = NSMenu(title: String(localized: "Capture", bundle: .sketto))
+        if pinsFirst {
+            pins.addCommands(to: menu)
+            menu.line()
+        }
         for mode in CaptureMode.allCases {
             let shortcut = mode.shortcut
             let title = mode == .pointer ? String(localized: "\(mode.title) (2-second delay)", bundle: .sketto) : mode.title
@@ -153,7 +157,7 @@ extension AppDelegate {
         menu.line()
         let clipboard = menu.pick(String(localized: "Edit from Clipboard", bundle: .sketto), icon: "doc.on.clipboard") { [weak self] in self?.receive(.general) }
         clipboard.representedObject = ShortcutAction.clipboard
-        pins.addCommands(to: menu)
+        if !pinsFirst { pins.addCommands(to: menu) }
         if toolbar {
             menu.line()
             menu.pick(String(localized: "Open Image or PDF…", bundle: .sketto), icon: "folder") { [weak self] in self?.openFiles() }
@@ -168,7 +172,7 @@ extension AppDelegate {
             menu.pick(String(localized: "Cancel Capture", bundle: .sketto), icon: "xmark.circle") { [weak self] in self?.captures.cancel() }
             menu.line()
         }
-        let capture = captureMenu(toolbar: true)
+        let capture = captureMenu(toolbar: true, pinsFirst: true)
         for item in capture.items {
             capture.removeItem(item)
             if let action = item.representedObject as? ShortcutAction {
@@ -183,10 +187,9 @@ extension AppDelegate {
             menu.addItem(item)
         }
         menu.line()
-        menu.pick(String(localized: "Show Sketto", bundle: .sketto)) { [weak self] in
-            NSApp.activate(ignoringOtherApps: true)
-            if let w = NSApp.orderedWindows.first(where: { $0.windowController is EditorWindow }) { w.makeKeyAndOrderFront(nil) }
-            else { self?.blank() }
+        menu.pick(String(localized: "Show Sketto", bundle: .sketto)) { [weak self] in self?.showEditor() }
+        if isPreview {
+            menu.pick(String(localized: "Open Sample Document", bundle: .sketto)) { [weak self] in self?.openExample() }
         }
         menu.pick(String(localized: "Settings…", bundle: .sketto), ",") { [weak self] in self?.preferences() }
         menu.standard(String(localized: "Quit Sketto", bundle: .sketto), "q", #selector(NSApplication.terminate(_:)))

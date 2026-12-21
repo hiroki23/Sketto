@@ -45,9 +45,9 @@ import Testing
     _ = NSApplication.shared
     let image = try sampleSheet().rendered()
     let original = CGRect(x: 170, y: 210, width: 120, height: 72)
-    var edits = 0
+    var closes = 0
     let panel = PinPanel(image: image, title: "Test", placement: PinPlacement(frame: original)) {
-        if case .edit = $0 { edits += 1 }
+        if case .close = $0 { closes += 1 }
     }
     defer { panel.hidePin(); panel.close() }
     #expect(panel.styleMask.contains(.nonactivatingPanel))
@@ -68,14 +68,49 @@ import Testing
     let start = CGPoint(x: 10, y: 12)
     try mouse(.leftMouseDown, start)
     try mouse(.leftMouseDragged, start + CGPoint(x: 35, y: 10))
+    #expect(abs(panel.alphaValue - 0.7) < 0.001)
     try mouse(.leftMouseUp, start)
+    #expect(panel.alphaValue == 1)
     #expect(panel.frame.origin == original.origin + CGPoint(x: 35, y: 10))
     try mouse(.leftMouseDown, start, count: 2)
-    #expect(edits == 1)
+    #expect(closes == 1)
     panel.zoom(by: 0.5)
     #expect(panel.placement.frame.width == 60)
     #expect(panel.image === image)
     #expect(try Files.image(Files.encode(panel.image)).pixelSize == image.pixelSize)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowShortcutChoosesSpaceBeforeSelectionFinishes() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    defer { app.pins.removeAll() }
+    let pixels = try sampleSheet().rendered()
+    let first = try #require(app.pins.captureDestination(fromShortcut: true))
+    #expect(app.pins.captureDestination(fromShortcut: true) == nil)
+    first(pixels, nil)
+    #expect(app.pins.panels.count == 1)
+    #expect(app.pins.panels.first?.placement.allSpaces == false)
+    var cancelled = app.pins.captureDestination(fromShortcut: true)
+    #expect(cancelled != nil)
+    #expect(app.pins.captureDestination(fromShortcut: true) == nil)
+    cancelled = nil
+    let next = try #require(app.pins.captureDestination(fromShortcut: true))
+    next(pixels, nil)
+    #expect(app.pins.panels.count == 2)
+    #expect(app.pins.panels.last?.placement.allSpaces == true)
+    #expect(!app.hasOpenEditor)
+    let menu = app.statusMenu()
+    #expect(menu.items.first?.representedObject as? ShortcutAction == .pinArea)
+    let editor1 = app.present(Document(try sampleSheet()), title: "One")
+    let editor2 = app.present(Document(try sampleSheet()), title: "Two")
+    defer { editor1.window?.close(); editor2.window?.close() }
+    app.pins.pin(editor1)
+    #expect(app.hasOpenEditor)
+    editor2.window?.close()
+    #expect(!app.hasOpenEditor)
+    app.pins.edit(try #require(app.pins.panels.last))
+    #expect(app.hasOpenEditor)
 }
 
 // Like the capture test, this runs only in an opted-in graphical session. It uses
@@ -90,10 +125,13 @@ import Testing
     try Clipboard.copy(source, to: board)
     let previous = NSApp.keyWindow
     app.pins.paste(board)
-    app.pins.show(Document(source), title: "Another pin")
+    app.pins.show(Document(source), title: "Another pin", allSpaces: false)
     let pin = try #require(app.pins.panels.first)
     let other = try #require(app.pins.panels.last)
     #expect(app.pins.panels.count == 2)
+    #expect(!app.hasOpenEditor)
+    #expect(pin.collectionBehavior.contains(.canJoinAllSpaces))
+    #expect(!other.collectionBehavior.contains(.canJoinAllSpaces))
     #expect(NSApp.keyWindow === previous)
     #expect(pin.isVisible && other.isVisible)
     let hover = try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero,
@@ -124,7 +162,9 @@ import Testing
     app.pins.close(fresh)
     pin.zoom(by: 1.5)
     let size = pin.placement.frame
-    app.pins.edit(pin)
+    let pencil = buttons[3]
+    #expect(pencil.sendAction(pencil.action, to: pencil.target))
+    #expect(app.hasOpenEditor)
     let editor = try #require(NSApp.windows.compactMap { $0.windowController as? EditorWindow }.first { $0.app === app })
     defer { if editor.window?.isVisible == true { editor.window?.close() } }
     #expect(!pin.isVisible && other.isVisible)
@@ -133,6 +173,7 @@ import Testing
     editor.editor.edit("Arrow") { $0.page.marks.append(arrow) }
     let revision = editor.editor.timeline.revision
     editor.workspace.header.pin.perform?()
+    #expect(!app.hasOpenEditor)
     let edited = try #require(app.pins.panels.first)
     #expect(edited !== other && edited.isVisible && other.isVisible)
     #expect(editor.window?.isVisible == false)
@@ -140,6 +181,7 @@ import Testing
     #expect(edited.image.pixelSize == source.size)
     #expect(try colorAt(edited.image, 78, 36) == arrow.style.ink)
     app.pins.edit(edited)
+    #expect(app.hasOpenEditor)
     #expect(editor.window?.isVisible == true)
     #expect(editor.editor.timeline.revision == revision)
     #expect(editor.editor.timeline.dirty)
@@ -151,4 +193,5 @@ import Testing
     #expect(app.pins.panels.count == 1)
     app.pins.close(other)
     #expect(!app.pins.hasPins)
+    #expect(!app.hasOpenEditor)
 }

@@ -15,6 +15,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settings: SettingsWindow?
     private var firstOpen = false
     let isPreview = Bundle.main.bundleIdentifier == "io.github.hiroki23.Sketto.preview"
+    var usesMenuBar: Bool { !isPreview || previewPinShortcuts }
+    var initialPolicy: NSApplication.ActivationPolicy {
+        usesMenuBar && !UserDefaults.standard.bool(forKey: "alwaysShowInDock") ? .accessory : .regular
+    }
+    // A pinned editor still owns its document. Only open editors, including
+    // minimized ones, need a Dock entry. Settings and capture panels do not.
+    var hasOpenEditor: Bool { editors.contains { !pins.isPinned($0) } }
+    func updateDock() {
+        guard status != nil else { return }
+        let policy: NSApplication.ActivationPolicy = hasOpenEditor ? .regular : initialPolicy
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
+    }
+
     var current: EditorWindow? {
         let active = NSApp.keyWindow ?? NSApp.mainWindow
         return editors.first { $0.window === active }
@@ -27,10 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
-        if !isPreview {
+        if usesMenuBar {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            item.button?.image = symbol("viewfinder", 16, weight: .semibold)
-            item.button?.toolTip = "Sketto"
+            item.button?.image = symbol(isPreview ? "square.on.square" : "viewfinder", 16, weight: .semibold)
+            let name = isPreview ? "Sketto Preview" : "Sketto"
+            item.button?.toolTip = name
+            item.button?.setAccessibilityLabel(name)
             let menu = NSMenu(title: "Sketto")
             menu.delegate = self
             item.menu = menu
@@ -50,28 +66,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .clipboard: self?.receive(.general)
             case .repeatRegion: self?.capture(.repeatRegion)
             case .display: self?.capture(.display)
-            case .pinArea: self?.pins.capture()
+            case .pinArea: self?.pins.capture(fromShortcut: true)
             case .pinClipboard: self?.pins.paste()
             case .togglePins: self?.pins.toggleVisibility()
             }
         }
-        if !isPreview || previewPinShortcuts { hotkeys.start() }
+        if usesMenuBar { hotkeys.start() }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !isPreview { NSApp.servicesProvider = self }
-        if !firstOpen && editors.isEmpty {
+        if !firstOpen && editors.isEmpty && initialPolicy == .regular {
             if isPreview { openExample() } else { blank() }
         }
     }
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        let available = editors.filter { !pins.isPinned($0) }
-        if !hasVisibleWindows || (pins.hasPins && !available.contains { $0.window?.isVisible == true }) {
-            if let editor = available.last { editor.focus() }
-            else { blank() }
-        }
+        if !hasVisibleWindows || !hasOpenEditor { showEditor() }
         return true
+    }
+    func showEditor() {
+        let available = editors.filter { !pins.isPinned($0) }
+        if let editor = available.first(where: { $0 === current }) ?? available.last { editor.focus() }
+        else { blank() }
     }
     func application(_ application: NSApplication, open urls: [URL]) {
         firstOpen = true
@@ -106,7 +123,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func present(_ document: Document, title: String, url: URL? = nil, fresh: Bool = false) -> EditorWindow {
         let empty = editors.first { $0.isUnused && $0.window?.attachedSheet == nil && !pins.isPinned($0) }
         let oldFrame = !fresh ? empty?.window?.frame : nil
-        if !fresh { empty?.window?.close() }
         let editor = EditorWindow(app: self, document: document, title: title, url: url, fresh: fresh)
         if let oldFrame { editor.window?.setFrame(oldFrame, display: false) }
         else if !editors.isEmpty {
@@ -118,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             editor.window?.center()
         }
         editors.append(editor)
-        NSApp.activate(ignoringOtherApps: true)
+        if !fresh { empty?.window?.close() }
         editor.focus()
         return editor
     }
@@ -127,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pins.closed(editor)
         editors.removeAll { $0 === editor }
         if editors.isEmpty { nextOrigin = .zero }
+        updateDock()
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
@@ -165,7 +182,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     func open(_ url: URL) {
         if let open = editors.first(where: { $0.project?.standardizedFileURL == url.standardizedFileURL }) {
-            NSApp.activate(ignoringOtherApps: true)
             open.focus()
             return
         }
@@ -191,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func preferences() {
         if settings == nil {
-            settings = SettingsWindow(hotkeys: hotkeys)
+            settings = SettingsWindow(hotkeys: hotkeys, menuBarApp: usesMenuBar ? self : nil)
         }
         NSApp.activate(ignoringOtherApps: true)
         settings?.showWindow(nil)

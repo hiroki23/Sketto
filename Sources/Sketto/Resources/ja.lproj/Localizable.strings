@@ -171,6 +171,16 @@
 "Pin Image" = "画像をピン留め";
 "Pin Image  ⌥⌘P" = "画像をピン留め　⌥⌘P";
 "Pin Options" = "ピンのオプション";
+"Menu Bar and Pins…" = "メニューバーとピン…";
+"Menu Bar and Pins" = "メニューバーとピン";
+"Show in Dock only while editing" = "編集ウインドウがあるときだけDockに表示";
+"Open at login" = "ログイン時に起動";
+"All Spaces" = "すべてのデスクトップ";
+"Current Space" = "現在のデスクトップのみ";
+"Press shortcut once" = "ショートカットを1回押す";
+"Press shortcut twice" = "ショートカットを2回押す";
+"Double-click an image" = "画像をダブルクリック";
+"Opacity while dragging" = "ドラッグ中の不透明度";
 "Pin from Clipboard" = "クリップボードからピン留め";
 "Pin tool options" = "サブツールを固定";
 "Pink" = "ピンク";

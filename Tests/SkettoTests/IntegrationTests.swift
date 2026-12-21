@@ -146,6 +146,35 @@ import Testing
     #expect(Hotkeys().actions == ShortcutAction.allCases)
 }
 
+@Test @MainActor func recordedCaptureKeyStaysAtItsPhysicalPosition() throws {
+    let canary = KeyboardLayout(characters: [3: "t", 4: "f", 17: "k"])
+    let ansi = KeyboardLayout(characters: [3: "f", 17: "t"])
+    let recorded = Shortcut(3, "T", [.command, .shift], physical: true)
+    let restored = try JSONDecoder().decode(Shortcut.self, from: JSONEncoder().encode(recorded))
+    #expect(canary.label(for: restored) == "⇧⌘T")
+    #expect(ansi.label(for: restored) == "⇧⌘F")
+    #expect(canary.code(for: restored) == 3)
+    #expect(ansi.code(for: restored) == 3)
+    let old = try JSONDecoder().decode(Shortcut.self, from: Data(#"{"key":3,"name":"T","modifiers":768}"#.utf8))
+    #expect(ansi.code(for: old) == 17)
+    #expect(canary.code(for: old) == 3)
+}
+
+@Test @MainActor func holdingTheShortcutIsOnlyOnePress() {
+    let keys = Hotkeys(actions: ShortcutAction.pinActions)
+    var presses = 0
+    keys.perform = { _ in presses += 1 }
+    keys.handle(.pinArea, down: true)
+    keys.handle(.pinArea, down: true)
+    #expect(presses == 1)
+    keys.handle(.pinArea, down: false)
+    keys.handle(.pinArea, down: true)
+    #expect(presses == 2)
+    keys.suspend()
+    keys.handle(.pinArea, down: true)
+    #expect(presses == 2)
+}
+
 @Test @MainActor func toolKeysDoNotAffectDrawingHistory() throws {
     let editor = try Editor(Document(sampleSheet()))
     let canvas = CanvasView(editor: editor)

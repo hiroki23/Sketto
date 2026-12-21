@@ -22,6 +22,12 @@ final class PinController {
     }
 
     private unowned let app: AppDelegate
+    // Only the active capture's completion owns this selection. Cancelling,
+    // denying permission or finishing releases it before the next capture.
+    private final class Selection {
+        var allSpaces = !UserDefaults.standard.bool(forKey: "pinSingleCurrentSpace")
+    }
+    private weak var shortcutSelection: Selection?
     private var sessions = [Session]()
     var panels: [PinPanel] { sessions.compactMap(\.panel) }
     var hasPins: Bool { sessions.contains { $0.panel != nil } }
@@ -29,7 +35,7 @@ final class PinController {
     init(app: AppDelegate) { self.app = app }
 
     func addCommands(to menu: NSMenu) {
-        menu.line()
+        if !menu.items.isEmpty { menu.line() }
         let capture = menu.pick(ShortcutAction.pinArea.name, icon: "pin") { [weak self] in self?.capture() }
         capture.representedObject = ShortcutAction.pinArea
         let paste = menu.pick(ShortcutAction.pinClipboard.name, icon: "doc.on.clipboard") { [weak self] in self?.paste() }
@@ -45,10 +51,22 @@ final class PinController {
         }
     }
 
-    func capture() {
-        app.captures.start(.region) { [weak self] image, bounds in
+    func capture(fromShortcut: Bool = false) {
+        guard let destination = captureDestination(fromShortcut: fromShortcut) else { return }
+        app.captures.start(.region, destination: destination)
+    }
+
+    func captureDestination(fromShortcut: Bool) -> ((CGImage, CGRect?) -> Void)? {
+        if fromShortcut, let shortcutSelection {
+            shortcutSelection.allSpaces = UserDefaults.standard.bool(forKey: "pinDoubleAllSpaces")
+            return nil
+        }
+        let selection = Selection()
+        if fromShortcut { shortcutSelection = selection }
+        return { [weak self] image, bounds in
+            if self?.shortcutSelection === selection { self?.shortcutSelection = nil }
             let doc = Document(Sheet(paper: Paper(image)))
-            self?.show(doc, title: Files.snapshotName(), captureBounds: bounds)
+            self?.show(doc, title: Files.snapshotName(), captureBounds: bounds, allSpaces: selection.allSpaces)
         }
     }
 
@@ -73,9 +91,10 @@ final class PinController {
         return position
     }
 
-    func show(_ doc: Document, title: String, captureBounds: CGRect? = nil) {
-        let position = captureBounds.map { PinPlacement.capture($0, primaryTop: NSScreen.screens.first?.frame.maxY ?? 0) }
+    func show(_ doc: Document, title: String, captureBounds: CGRect? = nil, allSpaces: Bool = true) {
+        var position = captureBounds.map { PinPlacement.capture($0, primaryTop: NSScreen.screens.first?.frame.maxY ?? 0) }
             ?? placement(for: doc.page.size, on: nil)
+        position.allSpaces = allSpaces
         let session = Session(.captured(doc, title), position)
         display(session, page: doc.page, title: title)
     }
@@ -100,6 +119,7 @@ final class PinController {
         guard session.panel != nil else { return }
         window.isExcludedFromWindowsMenu = true
         window.orderOut(nil)
+        app.updateDock()
     }
 
     private func display(_ session: Session, page: Sheet, title: String) {
@@ -141,7 +161,6 @@ final class PinController {
         case .captured(let doc, let title):
             session.source = .editor(app.present(doc, title: title))
         case .editor(let editor):
-            NSApp.activate(ignoringOtherApps: true)
             editor.focus()
         }
     }

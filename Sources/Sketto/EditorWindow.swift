@@ -97,6 +97,10 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
     }
 
     func focus() {
+        app.pins.didShow(self)
+        app.updateDock()
+        NSApp.activate(ignoringOtherApps: true)
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         window?.makeFirstResponder(canvas)
@@ -288,6 +292,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
     func confirmClose() -> Bool {
         prepare()
         guard editor.timeline.dirty else { return true }
+        if app.pins.isPinned(self) { focus() }
         window?.makeKeyAndOrderFront(nil)
         let alert = NSAlert()
         alert.messageText = String(localized: "Save changes to “\(title)”?", bundle: .sketto)
