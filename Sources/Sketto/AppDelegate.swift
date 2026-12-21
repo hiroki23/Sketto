@@ -22,11 +22,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // A pinned editor still owns its document. Only open editors, including
     // minimized ones, need a Dock entry. Settings and capture panels do not.
     var hasOpenEditor: Bool { editors.contains { !pins.isPinned($0) } }
+
+    // A preview can enter the Dock long after launch. Use this bundle's artwork
+    // even when Launch Services still has another development build registered.
+    private func applyPreviewIcon() {
+        guard isPreview, let url = Bundle.main.url(forResource: "PreviewIcon", withExtension: "icns"),
+              let icon = NSImage(contentsOf: url) else { return }
+        NSApp.applicationIconImage = icon
+    }
+
     func updateDock() {
         guard status != nil else { return }
         let policy: NSApplication.ActivationPolicy = hasOpenEditor ? .regular : initialPolicy
         guard NSApp.activationPolicy() != policy else { return }
         NSApp.setActivationPolicy(policy)
+        if policy == .regular { applyPreviewIcon() }
     }
 
     var current: EditorWindow? {
@@ -75,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        applyPreviewIcon()
         if !isPreview { NSApp.servicesProvider = self }
         if !firstOpen && editors.isEmpty && initialPolicy == .regular {
             if isPreview { openExample() } else { blank() }

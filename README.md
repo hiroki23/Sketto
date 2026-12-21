@@ -74,7 +74,9 @@ Window capture includes visible window controls. To capture just the image, copy
 
 ## Pin an image
 
-Choose **Capture → Capture and Pin** to keep a screenshot in view while you work. Sketto excludes its own pins from new captures. To pin the current editor page, click the pin beside Copy Image or press `⌥⌘P`.
+Choose **Capture → Capture and Pin** to keep a screenshot in view while you work. Drag across any part of the screen, including the Dock. Press Space to pick a window or Esc to cancel. Sketto hides your pins during selection and restores them afterward. To pin the current editor page, click the pin beside Copy Image or press `⌥⌘P`.
+
+By default, Capture and Pin uses the macOS screenshot selector. Holding Control when you finish sends the screenshot to the clipboard. If you enable **Include the pointer in screenshots**, Sketto uses its own selector to capture the pointer.
 
 - Press the capture shortcut once to show the image on all Spaces. Press it again before finishing the selection to limit the image to the current Space. A custom **Capture and Pin** shortcut follows the physical key when switching keyboard layouts.
 - Drag to move, pinch to zoom, or scroll over the image to adjust opacity. Dragging temporarily reduces opacity. Right-click for more options, including **Save PNG**, position locking and display across Spaces.
@@ -141,7 +143,7 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 | Command | Purpose |
 | --- | --- |
 | `make try-app` | Open the editable sample in Sketto Preview with separate preferences. The preview leaves global shortcuts, Services, and file associations to the installed app. Quit the preview before rebuilding. |
-| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Start in the menu bar with an overlapping squares icon. Only global pin shortcuts are enabled. The defaults are ⌃⌥F to capture and pin and ⌃⌥P to pin a copied image. Quit the preview to release the keys. Login registration is disabled for previews. |
+| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Start in the menu bar with an overlapping squares icon. Opening the editor shows a blue Dock icon with a yellow P badge. Only global pin shortcuts are enabled. The defaults are ⌃⌥F to capture and pin and ⌃⌥P to pin a copied image. Quit the preview to release the keys. Login registration is disabled for previews. |
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |

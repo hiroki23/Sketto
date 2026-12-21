@@ -53,7 +53,17 @@ final class PinController {
 
     func capture(fromShortcut: Bool = false) {
         guard let destination = captureDestination(fromShortcut: fromShortcut) else { return }
-        app.captures.start(.region, destination: destination)
+        // Interactive screencapture doesn't support including the pointer.
+        let picker = UserDefaults.standard.bool(forKey: "showPointer") ? nil : PinCapture(pins: self)
+        app.captures.start(.region, picker: picker, destination: destination)
+    }
+
+    func hideForCapture() -> () -> Void {
+        let visible = sessions.filter { $0.panel?.isVisible == true }
+        visible.forEach { $0.panel?.hidePin() }
+        return {
+            for session in visible where !session.hidden { session.panel?.orderFrontRegardless() }
+        }
     }
 
     func captureDestination(fromShortcut: Bool) -> ((CGImage, CGRect?) -> Void)? {

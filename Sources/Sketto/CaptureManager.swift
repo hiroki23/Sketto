@@ -9,6 +9,7 @@ final class CaptureManager {
     private var task: Task<Void, Never>?
     var busy: Bool { task != nil }
     private var overlay: CaptureOverlay?
+    private var pinCapture: PinCapture?
     private var camera: Camera?
     var previous: CaptureRegion? {
         get {
@@ -23,12 +24,14 @@ final class CaptureManager {
     func cancel() {
         task?.cancel()
         overlay?.finish(nil)
+        pinCapture?.cancel()
         camera?.cancel()
     }
 
     // The destination belongs to this request, even if it is cancelled or another
     // shortcut is pressed while the selection overlay is up.
     func start(_ mode: CaptureMode, delayedPointer: Bool = false,
+               picker: PinCapture? = nil,
                destination: ((CGImage, CGRect?) -> Void)? = nil) {
         guard task == nil else { NSSound.beep(); return }
         let point = CaptureSource.cursor
@@ -37,6 +40,7 @@ final class CaptureManager {
             guard let self else { return }
             defer {
                 self.overlay = nil
+                self.pinCapture = nil
                 self.camera = nil
                 self.task = nil
                 self.onCountdown?(nil)
@@ -49,6 +53,12 @@ final class CaptureManager {
                     let camera = Camera()
                     self.camera = camera
                     image = try await camera.takePhoto()
+                } else if let picker {
+                    self.pinCapture = picker
+                    let selection = try await picker.select()
+                    image = selection.image
+                    bounds = selection.bounds
+                    if let region = selection.region { previous = region }
                 } else {
                     guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
                         self.permissionAlert()
@@ -59,7 +69,7 @@ final class CaptureManager {
                         (image, bounds) = try await self.capture(.pointer, at: CaptureSource.cursor)
                     } else {
                         if mode == .menu && wasActive { NSApp.hide(nil) }
-                        if mode != .pointer { try await Task.sleep(nanoseconds: 135_000_000) }
+                        if mode != .pointer && destination == nil { try await Task.sleep(nanoseconds: 135_000_000) }
                         (image, bounds) = try await self.capture(mode, at: point)
                     }
                 }

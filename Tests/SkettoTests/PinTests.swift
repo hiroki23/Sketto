@@ -2,6 +2,31 @@ import AppKit
 import Testing
 @testable import Sketto
 
+@Test func nativeCapturePositionsUseGlobalPointsAndRejectInvalidMetadata() throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data().write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let pixels = CGSize(width: 640, height: 400)
+    #expect(PinCapture.screenBounds(file, pixels: pixels) == nil)
+    func writeBounds(_ values: [Double]) throws {
+        let data = try PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0)
+        let result = data.withUnsafeBytes {
+            setxattr(file.path, "com.apple.metadata:kMDItemScreenCaptureGlobalRect", $0.baseAddress, $0.count, 0, 0)
+        }
+        try #require(result == 0)
+    }
+    try writeBounds([0, 50, 320, 200])
+    #expect(PinCapture.screenBounds(file, pixels: pixels) == CGRect(x: 0, y: 50, width: 320, height: 200))
+    try writeBounds([-1280, -240, 640, 400])
+    #expect(PinCapture.screenBounds(file, pixels: pixels) == CGRect(x: -1280, y: -240, width: 640, height: 400))
+    for invalid in [[0.0, 20, 50], [0, 20, -5, 8], [0, 20, 100, 200], [Double.infinity, 5, 320, 200]] {
+        try writeBounds(invalid)
+        #expect(PinCapture.screenBounds(file, pixels: pixels) == nil)
+    }
+    #expect(PinCapture.centered(at: CGPoint(x: -150, y: 220), pixels: pixels, scale: 2)
+            == CGRect(x: -310, y: 120, width: 320, height: 200))
+}
+
 @Test func pinPlacementUsesPointsAcrossDisplays() {
     let selection = CGRect(x: -1280, y: -240, width: 320, height: 200)
     var pin = PinPlacement.capture(selection, primaryTop: 900)
@@ -157,9 +182,16 @@ import Testing
     app.pins.paste(board)
     let fresh = try #require(app.pins.panels.last)
     #expect(fresh.isVisible && !pin.isVisible && !other.isVisible)
+    let restore = app.pins.hideForCapture()
+    #expect(!fresh.isVisible && !pin.isVisible && !other.isVisible)
+    restore()
+    #expect(fresh.isVisible && !pin.isVisible && !other.isVisible)
     app.pins.toggleVisibility()
     #expect(pin.isVisible && other.isVisible && fresh.isVisible)
+    let finishCapture = app.pins.hideForCapture()
     app.pins.close(fresh)
+    finishCapture()
+    #expect(!fresh.isVisible && pin.isVisible && other.isVisible)
     pin.zoom(by: 1.5)
     let size = pin.placement.frame
     let pencil = buttons[3]

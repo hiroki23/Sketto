@@ -1,5 +1,6 @@
 APP := build/Sketto.app
 APP_ICON := build/AppIcon.icns
+APP_ICON_NAME = $(basename $(notdir $(APP_ICON)))
 CONFIG ?= release
 SWIFT_BUILD_FLAGS ?= -c $(CONFIG)
 IDENTITY ?= -
@@ -16,7 +17,8 @@ app: $(APP_ICON)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp "$$(swift build $(SWIFT_BUILD_FLAGS) --show-bin-path)/Sketto" $(APP)/Contents/MacOS/Sketto
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
-	cp $(APP_ICON) $(APP)/Contents/Resources/AppIcon.icns
+	cp $(APP_ICON) $(APP)/Contents/Resources/$(APP_ICON_NAME).icns
+	plutil -replace CFBundleIconFile -string "$(APP_ICON_NAME)" $(APP)/Contents/Info.plist
 	cp -R $(LOCALES) $(APP)/Contents/Resources/
 	plutil -lint $(APP)/Contents/Resources/*.lproj/*.strings
 	cp LICENSE $(APP)/Contents/Resources/LICENSE
