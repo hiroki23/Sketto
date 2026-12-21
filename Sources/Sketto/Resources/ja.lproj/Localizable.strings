@@ -171,10 +171,12 @@
 "Pin Image" = "画像をピン留め";
 "Pin Image  ⌥⌘P" = "画像をピン留め　⌥⌘P";
 "Pin Options" = "ピンのオプション";
-"Menu Bar and Pins…" = "メニューバーとピン…";
-"Menu Bar and Pins" = "メニューバーとピン";
+"Pin Settings…" = "ピン留めの設定…";
+"Pin Settings" = "ピン留めの設定";
+"Startup and Dock" = "起動とDock";
 "Show in Dock only while editing" = "編集ウインドウがあるときだけDockに表示";
-"Open at login" = "ログイン時に起動";
+"Open in the menu bar at login" = "ログイン時にメニューバーで起動";
+"Allow in System Settings" = "システム設定で許可が必要です";
 "All Spaces" = "すべてのデスクトップ";
 "Current Space" = "現在のデスクトップのみ";
 "Press shortcut once" = "ショートカットを1回押す";
@@ -238,6 +240,7 @@
 "Sketto Document (Editable)" = "Sketto 書類（再編集用）";
 "Sketto Help" = "Skettoの使い方";
 "Sketto Settings" = "Sketto 設定";
+"Sketto Preview Settings" = "Sketto Preview 設定";
 "Sketto can’t open password-protected PDFs." = "パスワード保護されたPDFは開けません。";
 "Sketto couldn’t connect to the camera." = "カメラに接続できません。";
 "Sketto couldn’t copy the image." = "コピーできませんでした。";

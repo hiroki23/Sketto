@@ -1,4 +1,19 @@
 import AppKit
+import ServiceManagement
+
+// The system is the source of truth. Tests can exercise the controls without
+// registering the test runner or opening System Settings on the developer's Mac.
+@MainActor
+protocol LoginItemService {
+    var status: SMAppService.Status { get }
+    func register() throws
+    func unregister() throws
+    func showLoginItems()
+}
+
+extension SMAppService: LoginItemService {
+    func showLoginItems() { Self.openSystemSettingsLoginItems() }
+}
 
 @MainActor
 final class SettingsWindow: NSWindowController, NSWindowDelegate {
@@ -11,26 +26,50 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     private let hint = label("", size: 11.5, color: .secondaryLabelColor)
     private var recording: ShortcutAction?
     private var monitor: Any?
+    private weak var menuBarApp: AppDelegate?
+    private let loginItem: any LoginItemService
+    private let login = NSButton(checkboxWithTitle: String(localized: "Open in the menu bar at login", bundle: .sketto), target: nil, action: nil)
+    private let dock = NSButton(checkboxWithTitle: String(localized: "Show in Dock only while editing", bundle: .sketto), target: nil, action: nil)
+    private let approval = label(String(localized: "Allow in System Settings", bundle: .sketto), size: 11.5, color: .secondaryLabelColor, alignment: .right)
 
-    init(hotkeys: Hotkeys, menuBarApp: AppDelegate? = nil) {
+    init(hotkeys: Hotkeys, menuBarApp: AppDelegate? = nil,
+         loginItem: any LoginItemService = SMAppService.mainApp) {
         self.hotkeys = hotkeys
-        let shortcutsBottom = 81 + CGFloat(hotkeys.actions.count * 36)
+        self.menuBarApp = menuBarApp
+        self.loginItem = loginItem
+        let shortcutsTop: CGFloat = menuBarApp == nil ? 0 : 105
+        let shortcutsBottom = shortcutsTop + 81 + CGFloat(hotkeys.actions.count * 36)
         let frame = CGRect(x: 0, y: 0, width: 496, height: shortcutsBottom + 191)
         let w = NSWindow(contentRect: frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: w)
         w.isReleasedWhenClosed = false
         w.delegate = self
         hotkeys.onLayoutChange = { [weak self] in self?.refresh() }
-        w.title = String(localized: "Sketto Settings", bundle: .sketto)
+        w.title = menuBarApp?.isPreview == true ? String(localized: "Sketto Preview Settings", bundle: .sketto)
+            : String(localized: "Sketto Settings", bundle: .sketto)
         let root = FlippedView(frame: frame)
         w.contentView = root
-        root.put(label(String(localized: "Keyboard Shortcuts", bundle: .sketto), size: 14, weight: .semibold), 25, 15, 220, 24)
+        if menuBarApp != nil {
+            root.put(label(String(localized: "Startup and Dock", bundle: .sketto), size: 14, weight: .semibold), 25, 15, 440, 24)
+            login.target = self
+            login.action = #selector(toggleLogin)
+            root.put(login, 25, 43, 274, 24)
+            root.put(approval, 299, 43, 172, 24)
+            dock.target = self
+            dock.action = #selector(toggleDock)
+            root.put(dock, 25, 71, 446, 24)
+            let divider = NSBox()
+            divider.boxType = .separator
+            root.put(divider, 24, shortcutsTop, 448, 1)
+            refreshStartup()
+        }
+        root.put(label(String(localized: "Keyboard Shortcuts", bundle: .sketto), size: 14, weight: .semibold), 25, shortcutsTop + 15, 220, 24)
         enabled.state = hotkeys.disabled ? .off : .on
         enabled.target = self
         enabled.action = #selector(toggle)
-        root.put(enabled, 25, 46, 451, 24)
+        root.put(enabled, 25, shortcutsTop + 46, 451, 24)
         for (i, a) in hotkeys.actions.enumerated() {
-            let y = 81 + CGFloat(i * 36)
+            let y = shortcutsTop + 81 + CGFloat(i * 36)
             root.put(label(a.name, size: 13), 29, y + 5, 270, 24)
             let button = ActionButton("", help: String(localized: "Change shortcut for \(a.name)", bundle: .sketto)) { [weak self] in self?.record(a) }
             fields[a] = root.put(button, 280, y, 150, 31)
@@ -48,11 +87,11 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             self?.refresh()
         }
         root.put(reset, 320, shortcutsBottom + 32, 146, 31)
-        if let menuBarApp {
-            let behavior = ActionButton(String(localized: "Menu Bar and Pins…", bundle: .sketto)) { [weak self, weak menuBarApp] in
-                guard let self, let window = self.window, let menuBarApp else { return }
+        if menuBarApp != nil {
+            let behavior = ActionButton(String(localized: "Pin Settings…", bundle: .sketto)) { [weak self] in
+                guard let self, let window = self.window else { return }
                 self.stopRecording()
-                PinSettings.present(on: window, app: menuBarApp)
+                PinSettings.present(on: window)
             }
             root.put(behavior, 22, shortcutsBottom + 32, 215, 31)
         }
@@ -77,6 +116,32 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         w.center()
     }
     required init?(coder: NSCoder) { fatalError() }
+
+    private func refreshStartup() {
+        guard menuBarApp != nil else { return }
+        let status = loginItem.status
+        login.state = status == .enabled ? .on : .off
+        approval.isHidden = status != .requiresApproval
+        dock.state = UserDefaults.standard.bool(forKey: "alwaysShowInDock") ? .off : .on
+    }
+
+    @objc private func toggleLogin() {
+        let enable = login.state == .on
+        let status = loginItem.status
+        defer { refreshStartup() }
+        do {
+            if enable && status != .requiresApproval && status != .enabled { try loginItem.register() }
+            if !enable && status == .enabled { try loginItem.unregister() }
+        } catch {
+            guard enable && loginItem.status == .requiresApproval else { showError(error, window: window); return }
+        }
+        if enable && loginItem.status == .requiresApproval { loginItem.showLoginItems() }
+    }
+
+    @objc private func toggleDock() {
+        UserDefaults.standard.set(dock.state == .off, forKey: "alwaysShowInDock")
+        menuBarApp?.updateDock()
+    }
 
     private func refresh() {
         for (a, button) in fields {
@@ -124,6 +189,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         hotkeys.register()
         refresh()
     }
+    func windowDidBecomeKey(_ notification: Notification) { refreshStartup() }
     func windowDidResignKey(_ notification: Notification) { stopRecording() }
     func windowWillClose(_ notification: Notification) { stopRecording() }
 }

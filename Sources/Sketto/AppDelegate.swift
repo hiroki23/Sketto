@@ -13,8 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var editors: [EditorWindow] = []
     private var nextOrigin = CGPoint.zero
     private var settings: SettingsWindow?
-    private var firstOpen = false
-    let isPreview = Bundle.main.bundleIdentifier == "io.github.hiroki23.Sketto.preview"
+    private var openedFiles = false
+    let isPreview = ["io.github.hiroki23.Sketto.preview", "io.github.hiroki23.Sketto.preview.sample"]
+        .contains(Bundle.main.bundleIdentifier ?? "")
     var usesMenuBar: Bool { !isPreview || previewPinShortcuts }
     var initialPolicy: NSApplication.ActivationPolicy {
         usesMenuBar && !UserDefaults.standard.bool(forKey: "alwaysShowInDock") ? .accessory : .regular
@@ -84,25 +85,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if usesMenuBar { hotkeys.start() }
     }
 
+    // Read the launch event while AppKit is delivering it. Being registered as
+    // a login item doesn't tell us whether the user opened the app this time.
+    static func opensEditorOnLaunch(event: NSAppleEventDescriptor?, isDefault: Bool) -> Bool {
+        guard let event else { return isDefault }
+        guard event.eventID == kAEOpenApplication else { return false }
+        let reason = event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue
+        return reason != keyAELaunchedAsLogInItem && reason != keyAELaunchedAsServiceItem
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let isDefault = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true
         applyPreviewIcon()
         if !isPreview { NSApp.servicesProvider = self }
-        if !firstOpen && editors.isEmpty && initialPolicy == .regular {
-            if isPreview { openExample() } else { blank() }
-        }
+        guard !openedFiles, editors.isEmpty, Self.opensEditorOnLaunch(event: event, isDefault: isDefault) else { return }
+        if usesMenuBar { showEditor() } else { openExample() }
     }
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows || !hasOpenEditor { showEditor() }
-        return true
+        // A settings window, a pin or a minimized editor can all count as visible.
+        showEditor()
+        return false
     }
     func showEditor() {
         let available = editors.filter { !pins.isPinned($0) }
-        if let editor = available.first(where: { $0 === current }) ?? available.last { editor.focus() }
+        let front = NSApp.orderedWindows.compactMap { $0.windowController as? EditorWindow }
+            .first { candidate in available.contains { $0 === candidate } }
+        if let editor = front ?? available.last { editor.bringForward() }
         else { blank() }
     }
     func application(_ application: NSApplication, open urls: [URL]) {
-        firstOpen = true
+        openedFiles = true
         urls.forEach { open($0) }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

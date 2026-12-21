@@ -5,8 +5,17 @@ CONFIG ?= release
 SWIFT_BUILD_FLAGS ?= -c $(CONFIG)
 IDENTITY ?= -
 PREVIEW_LANGUAGE ?= en
-PREVIEW_APP ?= build/SkettoPreview.app
 PREVIEW_PIN_SHORTCUTS ?= 0
+# Both the filename and the bundle ID participate in launcher lookups.
+ifeq ($(PREVIEW_PIN_SHORTCUTS),1)
+PREVIEW_APP ?= build/SkettoPreview.app
+PREVIEW_NAME := Sketto Preview
+PREVIEW_ID := io.github.hiroki23.Sketto.preview
+else
+PREVIEW_APP ?= build/SkettoSamplePreview.app
+PREVIEW_NAME := Sketto Preview (Sample)
+PREVIEW_ID := io.github.hiroki23.Sketto.preview.sample
+endif
 LOCALES := $(wildcard Sources/Sketto/Resources/*.lproj)
 
 .PHONY: all app dmg run test test-window preview check try-app
@@ -29,9 +38,9 @@ app: $(APP_ICON)
 # Keep local acceptance builds independent of the installed editor.
 try-app:
 	$(MAKE) app APP=$(PREVIEW_APP) APP_ICON=build/PreviewIcon.icns
-	plutil -replace CFBundleIdentifier -string io.github.hiroki23.Sketto.preview $(PREVIEW_APP)/Contents/Info.plist
-	plutil -replace CFBundleName -string "Sketto Preview" $(PREVIEW_APP)/Contents/Info.plist
-	plutil -replace CFBundleDisplayName -string "Sketto Preview" $(PREVIEW_APP)/Contents/Info.plist
+	plutil -replace CFBundleIdentifier -string "$(PREVIEW_ID)" $(PREVIEW_APP)/Contents/Info.plist
+	plutil -replace CFBundleName -string "$(PREVIEW_NAME)" $(PREVIEW_APP)/Contents/Info.plist
+	plutil -replace CFBundleDisplayName -string "$(PREVIEW_NAME)" $(PREVIEW_APP)/Contents/Info.plist
 	plutil -remove NSServices $(PREVIEW_APP)/Contents/Info.plist
 	plutil -remove CFBundleDocumentTypes $(PREVIEW_APP)/Contents/Info.plist
 	plutil -remove UTExportedTypeDeclarations $(PREVIEW_APP)/Contents/Info.plist

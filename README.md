@@ -48,7 +48,9 @@ To uninstall or switch to the cask, quit Sketto, remove the shortcut you created
 
 ## Try it
 
-Sketto starts in the menu bar. Click the viewfinder and choose **Show Sketto** to open the editor. Choose **Help → Open Sample Document**. Drag a numbered step, move an arrow, or double-click the heading to edit it. The sample opens as a new document and requires no screen recording permission.
+Open Sketto from Finder, Spotlight, or a launcher to bring the editor to the front. If no editor is open, Sketto opens a new canvas. You can also click the viewfinder in the menu bar and choose **Show Sketto**.
+
+Choose **Help → Open Sample Document**. Drag a numbered step, move an arrow, or double-click the heading to edit it. The sample opens as a new document and requires no screen recording permission.
 
 Sketto uses the first supported language in your macOS language preferences. English and Japanese are available. English is the fallback. To choose a language for Sketto alone, use **System Settings → General → Language & Region → Applications**.
 
@@ -70,7 +72,7 @@ Window capture includes visible window controls. To capture just the image, copy
 - The Capture dropdown and menu bar icon offer timed capture, menu capture, and camera input. Choosing **Capture Window Under Pointer** from a menu gives you two seconds to move the pointer.
 - Open files with `⌘O`, drag them onto the canvas, or use **Open With** in Finder. Apps that support macOS Services can send a selection to **Services → Edit in Sketto**.
 - Closing or pinning the last editor window removes Sketto from the Dock. The menu bar icon, floating images and shortcuts stay available. Choose **Quit Sketto** in the menu bar or press `⌘Q` in the editor to quit the whole app.
-- In **Settings → Menu Bar and Pins…**, you can keep the Dock icon visible, configure pin interactions and opt into launching at login.
+- In **Settings → Startup and Dock**, enable **Open in the menu bar at login** to start without opening an editor when you sign in. If macOS asks for approval, allow Sketto in System Settings. Turn off **Show in Dock only while editing** to keep the Dock icon visible. Use **Pin Settings…** to configure floating images.
 
 ## Pin an image
 
@@ -142,8 +144,8 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 
 | Command | Purpose |
 | --- | --- |
-| `make try-app` | Open the editable sample in Sketto Preview with separate preferences. The preview leaves global shortcuts, Services, and file associations to the installed app. Quit the preview before rebuilding. |
-| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Start in the menu bar with an overlapping squares icon. Opening the editor shows a blue Dock icon with a yellow P badge. Only global pin shortcuts are enabled. The defaults are ⌃⌥F to capture and pin and ⌃⌥P to pin a copied image. Quit the preview to release the keys. Login registration is disabled for previews. |
+| `make try-app` | Open the editable sample in Sketto Preview (Sample). It has its own name and preferences, and leaves login items, global shortcuts, Services, and file associations alone. Quit the preview before rebuilding. |
+| `make try-app PREVIEW_PIN_SHORTCUTS=1` | Open the resident preview with a blank editor, overlapping squares in the menu bar and a blue Dock icon with a yellow P badge. Only global pin shortcuts are enabled. The defaults are ⌃⌥F to capture and pin and ⌃⌥P to pin a copied image. To try login and launcher behavior, build in a stable location with `PREVIEW_APP="$HOME/Applications/SkettoPreview.app"`. Turn off login in Preview settings before removing it. |
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |

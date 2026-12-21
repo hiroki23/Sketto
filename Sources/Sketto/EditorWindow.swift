@@ -96,13 +96,19 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         workspace.refresh()
     }
 
-    func focus() {
-        app.pins.didShow(self)
+    // Reopening a visible or minimized editor must keep its zoom and first responder.
+    func bringForward() {
         app.updateDock()
+        if NSApp.isHidden { NSApp.unhide(nil) }
         NSApp.activate(ignoringOtherApps: true)
         if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func focus() {
+        app.pins.didShow(self)
+        bringForward()
         window?.makeFirstResponder(canvas)
         window?.contentView?.layoutSubtreeIfNeeded()
         canvas.adjustSize(.fit)
