@@ -14,8 +14,9 @@ final class PinPanel: NSPanel {
     private var menuOpen = false
     private var zoomButtons = [NSButton]()
 
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !ignoresMouseEvents }
     override var canBecomeMain: Bool { false }
+    var acceptsPinFocus: Bool { isVisible && isOnActiveSpace && canBecomeKey }
 
     init(image: CGImage, title: String, placement: PinPlacement, perform: @escaping (Action) -> Void) {
         self.image = image
@@ -213,7 +214,6 @@ final class PinPanel: NSPanel {
             dragging = false
             fitToScreen()
         } else {
-            // Only an explicit click routes keyboard shortcuts to the pin.
             makeKey()
         }
         entered()
@@ -226,6 +226,8 @@ final class PinPanel: NSPanel {
         placement.opacity = min(1, max(0.15, placement.opacity + delta))
         updateOpacity()
     }
+
+    override func performClose(_ sender: Any?) { perform(.close) }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard isKeyWindow, event.modifierFlags.intersection([.command, .option, .control]) == .command

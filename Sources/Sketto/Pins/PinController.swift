@@ -60,9 +60,12 @@ final class PinController {
 
     func hideForCapture() -> () -> Void {
         let visible = sessions.filter { $0.panel?.isVisible == true }
+        let focused = visible.first { $0.panel?.isKeyWindow == true }?.panel
         visible.forEach { $0.panel?.hidePin() }
-        return {
+        return { [weak focused] in
             for session in visible where !session.hidden { session.panel?.orderFrontRegardless() }
+            // A cancelled selection leaves the previous pin ready for another command.
+            if let focused, focused.acceptsPinFocus { focused.makeKey() }
         }
     }
 
@@ -76,7 +79,10 @@ final class PinController {
         return { [weak self] image, bounds in
             if self?.shortcutSelection === selection { self?.shortcutSelection = nil }
             let doc = Document(Sheet(paper: Paper(image)))
-            self?.show(doc, title: Files.snapshotName(), captureBounds: bounds, allSpaces: selection.allSpaces)
+            // The nonactivating panel takes keyboard focus without bringing the
+            // editor forward. AppKit returns input to the other app when it closes.
+            let panel = self?.show(doc, title: Files.snapshotName(), captureBounds: bounds, allSpaces: selection.allSpaces)
+            panel?.makeKey()
         }
     }
 
@@ -101,12 +107,14 @@ final class PinController {
         return position
     }
 
-    func show(_ doc: Document, title: String, captureBounds: CGRect? = nil, allSpaces: Bool = true) {
+    @discardableResult
+    func show(_ doc: Document, title: String, captureBounds: CGRect? = nil, allSpaces: Bool = true) -> PinPanel? {
         var position = captureBounds.map { PinPlacement.capture($0, primaryTop: NSScreen.screens.first?.frame.maxY ?? 0) }
             ?? placement(for: doc.page.size, on: nil)
         position.allSpaces = allSpaces
         let session = Session(.captured(doc, title), position)
         display(session, page: doc.page, title: title)
+        return session.panel
     }
 
     private func session(for editor: EditorWindow) -> Session? {
@@ -183,12 +191,18 @@ final class PinController {
 
     func close(_ panel: PinPanel) {
         guard let session = sessions.first(where: { $0.panel === panel }) else { return }
+        let wasKey = panel.isKeyWindow
         if case .editor(let editor) = session.source {
             if editor.editor.timeline.dirty { edit(panel) }
             editor.window?.performClose(nil)
         } else {
             detach(session)
             sessions.removeAll { $0 === session }
+        }
+        // Closing a background pin or cancelling an editor's save prompt must
+        // leave the user's current window alone.
+        if wasKey, !sessions.contains(where: { $0 === session }) {
+            panels.last(where: { $0.acceptsPinFocus })?.makeKeyAndOrderFront(nil)
         }
     }
 
