@@ -84,7 +84,12 @@ struct KeyboardLayout: Equatable {
         return shortcut.label(for: letter)
     }
 
-    @MainActor static func current() -> KeyboardLayout {
+    // Some layouts use a different alphabet while Command is held.
+    @MainActor static func closeKeyCode() -> UInt32? {
+        current(modifiers: UInt32(cmdKey) >> 8).codes["W"]
+    }
+
+    @MainActor static func current(modifiers: UInt32 = 0) -> KeyboardLayout {
         let input = TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue()
         guard let raw = TISGetInputSourceProperty(input, kTISPropertyUnicodeKeyLayoutData) else {
             return KeyboardLayout(characters: [:])
@@ -100,7 +105,7 @@ struct KeyboardLayout: Equatable {
                 var state: UInt32 = 0
                 var count = 0
                 var output = [UniChar](repeating: 0, count: 8)
-                let status = UCKeyTranslate(layout, code, UInt16(kUCKeyActionDown), 0, UInt32(LMGetKbdType()),
+                let status = UCKeyTranslate(layout, code, UInt16(kUCKeyActionDown), modifiers, UInt32(LMGetKbdType()),
                     OptionBits(kUCKeyTranslateNoDeadKeysMask), &state, output.count, &count, &output)
                 if status == noErr && count > 0 {
                     characters[UInt32(code)] = String(utf16CodeUnits: output, count: count)
@@ -112,6 +117,7 @@ struct KeyboardLayout: Equatable {
 }
 
 private let hotkeySignature: OSType = 0x534B5458
+private let pinCloseSignature: OSType = 0x534B5457
 
 @MainActor
 final class Hotkeys {
@@ -119,6 +125,7 @@ final class Hotkeys {
     private let defaults: UserDefaults
     var perform: ((ShortcutAction) -> Void)?
     private var refs = [ShortcutAction: EventHotKeyRef]()
+    private var pinCloseRef: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private var layoutObserver: NSObjectProtocol?
     private var layout = KeyboardLayout(characters: [:])
@@ -185,10 +192,16 @@ final class Hotkeys {
             var id = EventHotKeyID()
             let result = GetEventParameter(event, EventParamName(kEventParamDirectObject),
                 EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            guard result == noErr, id.signature == hotkeySignature, let action = ShortcutAction(rawValue: id.id)
-            else { return OSStatus(eventNotHandledErr) }
+            guard result == noErr else { return OSStatus(eventNotHandledErr) }
             let registry = Unmanaged<Hotkeys>.fromOpaque(pointer).takeUnretainedValue()
             let down = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+            if id.signature == pinCloseSignature {
+                let number = Int(id.id)
+                if down { DispatchQueue.main.async { registry.closeHoveredPin(number) } }
+                return noErr
+            }
+            guard id.signature == hotkeySignature, let action = ShortcutAction(rawValue: id.id)
+            else { return OSStatus(eventNotHandledErr) }
             DispatchQueue.main.async { registry.handle(action, down: down) }
             return noErr
         }, events.count, &events, context, &handler)
@@ -199,7 +212,11 @@ final class Hotkeys {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 let next = KeyboardLayout.current()
-                guard next != self.layout else { return }
+                guard next != self.layout else {
+                    // Two input sources can differ only while Command is held.
+                    self.updatePinClose()
+                    return
+                }
                 self.layout = next
                 if !self.suspended { self.register() }
                 self.onLayoutChange?()
@@ -216,6 +233,7 @@ final class Hotkeys {
     func suspend() {
         suspended = true
         pressed.removeAll()
+        releasePinClose()
         refs.values.forEach { UnregisterEventHotKey($0) }
         refs.removeAll()
     }
@@ -224,6 +242,7 @@ final class Hotkeys {
         updateRegistrations(for: actions)
     }
     private func updateRegistrations(for actions: [ShortcutAction]) {
+        releasePinClose()
         for action in actions {
             pressed.remove(action)
             if let ref = refs.removeValue(forKey: action) { UnregisterEventHotKey(ref) }
@@ -238,7 +257,37 @@ final class Hotkeys {
             let status = RegisterEventHotKey(layout.code(for: s), s.modifiers, id, GetApplicationEventTarget(), options, &ref)
             if status == noErr { refs[a] = ref }
         }
+        updatePinClose()
     }
+
+    // Reserve only ⌘W, and only while a pin is under the pointer. Other input
+    // stays with the current app. Explicit shortcut assignments take priority.
+    private func releasePinClose() {
+        if let pinCloseRef { UnregisterEventHotKey(pinCloseRef) }
+        pinCloseRef = nil
+    }
+
+    func updatePinClose(at point: CGPoint = NSEvent.mouseLocation) {
+        releasePinClose()
+        guard handler != nil, !suspended, isEnabled(.pinArea),
+              let panel = PinPanel.at(point), let code = KeyboardLayout.closeKeyCode() else { return }
+        let id = EventHotKeyID(signature: pinCloseSignature, id: UInt32(panel.windowNumber))
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(code, UInt32(cmdKey), id, GetApplicationEventTarget(),
+                                         OptionBits(kEventHotKeyExclusive), &ref)
+        if status == noErr { pinCloseRef = ref }
+    }
+
+    func closeHoveredPin(_ number: Int, at point: CGPoint = NSEvent.mouseLocation) {
+        // The pointer or the frontmost window can change while the event is queued.
+        guard pinCloseRef != nil, NSApp.modalWindow == nil else { return }
+        guard let panel = PinPanel.at(point), panel.windowNumber == number else {
+            updatePinClose(at: point)
+            return
+        }
+        panel.performClose(nil)
+    }
+
     func stop() {
         if let layoutObserver { NotificationCenter.default.removeObserver(layoutObserver) }
         layoutObserver = nil

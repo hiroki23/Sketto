@@ -91,6 +91,7 @@
 "Enable shortcuts" = "チェックを入れる";
 "Enable shortcuts while using other apps" = "ほかのアプリを使用中もショートカットを有効にする";
 "Use pin shortcuts" = "ピン用のショートカットを使う";
+"Point at a pin and press ⌘W to close it, even in another app." = "別のアプリを使っているときも、ピン画像にポインタを重ねて⌘Wで閉じられます。";
 "You can still pin images from the Capture menu." = "ショートカットがオフでも「撮影」メニューからピン留めできます。";
 "Enter Full Screen" = "フルスクリーンにする";
 "Enter the canvas size in pixels." = "キャンバスの大きさをピクセルで指定します。";

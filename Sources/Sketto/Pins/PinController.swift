@@ -159,6 +159,7 @@ final class PinController {
                 case .save: self.save(panel)
                 }
             }
+            panel.onPointerChange = { [weak hotkeys = app.hotkeys] in hotkeys?.updatePinClose() }
             if !sessions.contains(where: { $0 === session }) { sessions.append(session) }
             session.panel = panel
             panel.fitToScreen()

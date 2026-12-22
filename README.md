@@ -82,7 +82,8 @@ By default, Capture and Pin uses the macOS screenshot selector. Holding Control 
 
 - Press the capture shortcut once to show the image on all Spaces. Press it again before finishing the selection to limit the image to the current Space. A custom **Capture and Pin** shortcut follows the physical key when switching keyboard layouts.
 - Drag to move, pinch to zoom, or scroll over the image to adjust opacity. Dragging temporarily reduces opacity. Right-click for more options, including **Save PNG**, position locking and display across Spaces.
-- Right after **Capture and Pin**, press `⌘W` or Esc to close the image without clicking it. Press again to close the next most recent visible pin on this Space. Sketto skips pins with **Click Through** enabled. Click a different pin or another app to move keyboard focus there.
+- Right after **Capture and Pin**, press `⌘W` or Esc to close the image without clicking it. Esc continues through the most recent visible pins on this Space, skipping pins with **Click Through** enabled.
+- With **Use pin shortcuts** on, point at a pin and press `⌘W` to close just that image, even while typing in another app. Hovering keeps keyboard focus where it is. Away from pins, `⌘W` goes to the focused window as usual.
 - Use `⌘C` to copy the focused pin or `⌘S` to save it as a PNG. Both include annotations at full resolution, regardless of the pin’s size or opacity.
 - Double-click to close. To edit, hover and click the pencil, or press Return while the pin has focus. Pin it again to return to its previous position. Sketto keeps the document and undo history while you switch views.
 - **Click Through** lets you interact with the app underneath. Choose **Capture → Turn Off Click Through for All Pins** to regain control. The Capture menu also lets you show or hide all pins. You can assign a shortcut for this in Settings.

@@ -75,6 +75,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             if i == firstPin {
                 pinShortcuts.target = self
                 pinShortcuts.action = #selector(togglePinShortcuts)
+                pinShortcuts.toolTip = String(localized: "Point at a pin and press ⌘W to close it, even in another app.", bundle: .sketto)
                 root.put(pinShortcuts, 25, y + 3, 446, 24)
                 y += rowHeight
             }

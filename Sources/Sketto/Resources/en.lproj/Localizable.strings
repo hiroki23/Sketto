@@ -91,6 +91,7 @@
 "Enable shortcuts" = "Enable shortcuts";
 "Enable shortcuts while using other apps" = "Enable shortcuts while using other apps";
 "Use pin shortcuts" = "Use pin shortcuts";
+"Point at a pin and press ⌘W to close it, even in another app." = "Point at a pin and press ⌘W to close it, even in another app.";
 "You can still pin images from the Capture menu." = "You can still pin images from the Capture menu.";
 "Enter Full Screen" = "Enter Full Screen";
 "Enter the canvas size in pixels." = "Enter the canvas size in pixels.";
