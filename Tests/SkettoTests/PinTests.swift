@@ -138,6 +138,178 @@ import Testing
     #expect(app.hasOpenEditor)
 }
 
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowPinsCloseInSequenceWithoutClicking() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    defer { app.pins.removeAll() }
+    let image = try sampleSheet().rendered()
+    func capture(fromShortcut: Bool = true) throws -> PinPanel {
+        let finish = try #require(app.pins.captureDestination(fromShortcut: fromShortcut))
+        let restore = app.pins.hideForCapture()
+        restore()
+        finish(image, nil)
+        return try #require(app.pins.panels.last)
+    }
+
+    // The user's layout can put W on a different physical key. Exercise the
+    // window's handler directly, without sending a shortcut to another app.
+    let first = try capture(fromShortcut: false)
+    #expect(first.isKeyWindow)
+    let second = try capture()
+    #expect(!first.isKeyWindow && second.isKeyWindow)
+    let hover = try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
+        timestamp: 1, windowNumber: first.windowNumber, context: nil, eventNumber: 1, trackingNumber: 1, userData: nil))
+    first.contentView?.mouseEntered(with: hover)
+    #expect(first.childWindows?.first?.isVisible == true && second.isKeyWindow)
+    let close = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+        timestamp: 1, windowNumber: second.windowNumber, context: nil, characters: "w",
+        charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 12))
+    #expect(!first.performKeyEquivalent(with: close))
+    #expect(second.performKeyEquivalent(with: close))
+    #expect(!second.isVisible && first.isKeyWindow)
+    #expect(app.pins.panels.count == 1)
+    let escape = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+        timestamp: 2, windowNumber: first.windowNumber, context: nil, characters: "\u{1b}",
+        charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+    first.keyDown(with: escape)
+    #expect(!app.pins.hasPins && !app.hasOpenEditor)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowPreviewSampleUsesCaptureFocusWithoutRecording() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    defer { app.pins.removeAll() }
+    let title = String(localized: "Pin Sample Image", bundle: .sketto)
+    #expect(app.captureMenu().item(withTitle: title) == nil)
+    let previous = app.captures.previous
+    app.openExample(asPin: true)
+    let sample = try #require(app.pins.panels.first)
+    #expect(sample.isVisible && sample.isKeyWindow)
+    #expect(!app.captures.busy && app.captures.previous == previous)
+    #expect(!app.hasOpenEditor)
+    sample.performClose(nil)
+    #expect(!app.pins.hasPins)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowPinFocusSkipsHiddenAndClickThroughPanels() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    defer { app.pins.removeAll() }
+    let image = try sampleSheet().rendered()
+    func capture() throws -> PinPanel {
+        let finish = try #require(app.pins.captureDestination(fromShortcut: true))
+        finish(image, nil)
+        return try #require(app.pins.panels.last)
+    }
+    let hidden = try capture()
+    app.pins.toggleVisibility()
+    let first = try capture()
+    let transparent = try capture()
+    transparent.setClickThrough(true)
+    let top = try capture()
+    let cancel = app.pins.hideForCapture()
+    #expect(!top.isVisible)
+    cancel()
+    #expect(top.isKeyWindow)
+    app.pins.close(top)
+    #expect(first.isKeyWindow && !transparent.isKeyWindow)
+    app.pins.close(first)
+    #expect(!hidden.isVisible && !hidden.isKeyWindow)
+    #expect(transparent.isVisible && !transparent.isKeyWindow)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowBackgroundPinCloseLeavesOtherWindowFocused() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    let other = NSPanel(contentRect: CGRect(x: 100, y: 100, width: 100, height: 64),
+                        styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+    other.isReleasedWhenClosed = false
+    defer { other.close(); app.pins.removeAll() }
+    let image = try sampleSheet().rendered()
+    for _ in 0..<2 {
+        let finish = try #require(app.pins.captureDestination(fromShortcut: true))
+        finish(image, nil)
+    }
+    let top = try #require(app.pins.panels.last)
+    #expect(top.isKeyWindow)
+    other.makeKeyAndOrderFront(nil)
+    try #require(other.isKeyWindow)
+    top.performClose(nil)
+    #expect(!top.isVisible && other.isKeyWindow)
+    #expect(app.pins.panels.count == 1 && app.pins.panels.first?.isKeyWindow == false)
+}
+
+// Exercise the real hit test and registration without sending ⌘W to another app.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowHoverClosePreservesTypingFocus() async throws {
+    _ = NSApplication.shared
+    let domain = "io.github.hiroki23.Sketto.tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let app = AppDelegate()
+    let keys = Hotkeys(actions: [.pinArea], defaults: defaults)
+    keys.set(.pinArea, to: nil)
+    app.hotkeys = keys
+    keys.start()
+    let other = NSPanel(contentRect: CGRect(x: 100, y: 100, width: 140, height: 64),
+                        styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false)
+    other.isReleasedWhenClosed = false
+    let input = NSTextView(frame: .zero)
+    other.contentView = input
+    defer { keys.stop(); other.close(); app.pins.removeAll() }
+    app.openExample(asPin: true)
+    app.openExample(asPin: true)
+    let first = try #require(app.pins.panels.first)
+    let second = try #require(app.pins.panels.last)
+    let point = first.frame.center
+    second.setFrame(first.frame, display: true)
+    // The window server commits ordering changes after AppKit returns to the run loop.
+    func waitForHit(_ panel: PinPanel) async throws {
+        for _ in 0..<40 where PinPanel.at(point) !== panel {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(PinPanel.at(point) === panel)
+    }
+    try await waitForHit(second)
+    try #require(second.isKeyWindow)
+    other.makeKeyAndOrderFront(nil)
+    try #require(other.isKeyWindow && other.makeFirstResponder(input))
+    keys.updatePinClose(at: point)
+    keys.closeHoveredPin(second.windowNumber, at: point)
+    #expect(second.isVisible) // Pin shortcuts are off.
+    keys.pinShortcutsEnabled = true
+    keys.updatePinClose(at: point)
+    keys.closeHoveredPin(first.windowNumber, at: point)
+    #expect(first.isVisible && second.isVisible) // A stale event can't close the wrong image.
+    keys.closeHoveredPin(second.windowNumber, at: point)
+    #expect(!second.isVisible && first.isVisible && other.isKeyWindow)
+    #expect(other.firstResponder === input)
+    try await waitForHit(first)
+    keys.updatePinClose(at: point)
+    keys.updatePinClose(at: CGPoint(x: first.frame.maxX + 10, y: first.frame.midY))
+    keys.closeHoveredPin(first.windowNumber, at: point)
+    #expect(first.isVisible && other.isKeyWindow)
+    first.setClickThrough(true)
+    #expect(PinPanel.at(point) == nil)
+    first.setClickThrough(false)
+    try await waitForHit(first)
+    keys.updatePinClose(at: point)
+    keys.suspend()
+    keys.closeHoveredPin(first.windowNumber, at: point)
+    #expect(first.isVisible && other.isKeyWindow)
+    keys.register()
+    keys.updatePinClose(at: point)
+    keys.pinShortcutsEnabled = false
+    keys.closeHoveredPin(first.windowNumber, at: point)
+    #expect(first.isVisible && other.isKeyWindow)
+    app.pins.toggleVisibility()
+    #expect(PinPanel.at(point) == nil)
+}
+
 // Like the capture test, this runs only in an opted-in graphical session. It uses
 // synthetic pixels and a private pasteboard, never the user's clipboard or screen.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))

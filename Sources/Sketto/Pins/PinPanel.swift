@@ -6,6 +6,7 @@ final class PinPanel: NSPanel {
     let image: CGImage
     private(set) var placement: PinPlacement
     private let perform: (Action) -> Void
+    var onPointerChange: (() -> Void)?
     private let controls = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 192, height: 38),
                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     private var hideTask: Task<Void, Never>?
@@ -14,8 +15,16 @@ final class PinPanel: NSPanel {
     private var menuOpen = false
     private var zoomButtons = [NSButton]()
 
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !ignoresMouseEvents }
     override var canBecomeMain: Bool { false }
+    var acceptsPinFocus: Bool { isVisible && isOnActiveSpace && canBecomeKey }
+
+    static func at(_ point: CGPoint) -> PinPanel? {
+        let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        guard number > 0, let panel = NSApp.window(withWindowNumber: number) as? PinPanel,
+              panel.acceptsPinFocus, !panel.dragging, panel.frame.contains(point) else { return nil }
+        return panel
+    }
 
     init(image: CGImage, title: String, placement: PinPlacement, perform: @escaping (Action) -> Void) {
         self.image = image
@@ -86,7 +95,10 @@ final class PinPanel: NSPanel {
         }
         updateOpacity()
         zoomButtons.forEach { $0.isEnabled = !placement.locked }
+        // Resizing a tracking area past the pointer can skip mouseExited.
+        let point = NSEvent.mouseLocation, wasInside = frame.contains(point)
         setFrame(placement.frame, display: true)
+        if isVisible, wasInside != frame.contains(point) { pointerTargetChanged() }
         if controls.isVisible { positionControls() }
     }
 
@@ -101,6 +113,7 @@ final class PinPanel: NSPanel {
     // The toolbar is a separate child so the invisible area never blocks clicks.
     fileprivate func entered() {
         hideTask?.cancel()
+        onPointerChange?()
         guard !dragging, !ignoresMouseEvents, isVisible, !controls.isVisible else { return }
         positionControls()
         addChildWindow(controls, ordered: .above)
@@ -108,6 +121,8 @@ final class PinPanel: NSPanel {
     }
 
     fileprivate func exited() {
+        // Release ⌘W immediately, even while the toolbar stays up briefly.
+        onPointerChange?()
         hideTask?.cancel()
         hideTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 180_000_000)
@@ -129,6 +144,18 @@ final class PinPanel: NSPanel {
         updateOpacity()
         hideControls()
         orderOut(nil)
+        pointerTargetChanged()
+    }
+
+    // The window server can still hit the old window for a frame. A pin
+    // revealed under a stationary pointer may get no new mouseEntered event.
+    private func pointerTargetChanged() {
+        guard let onPointerChange else { return }
+        onPointerChange()
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            onPointerChange()
+        }
     }
 
     private func updateOpacity() {
@@ -137,11 +164,13 @@ final class PinPanel: NSPanel {
     }
 
     func setClickThrough(_ enabled: Bool) {
+        guard enabled != ignoresMouseEvents else { return }
         let releaseKeyboard = enabled && isKeyWindow && isVisible
         if enabled { hideControls() }
         if releaseKeyboard { orderOut(nil) }
         ignoresMouseEvents = enabled
         if releaseKeyboard { orderFrontRegardless() }
+        pointerTargetChanged()
     }
 
     func zoom(by factor: CGFloat) {
@@ -199,6 +228,7 @@ final class PinPanel: NSPanel {
         if !dragging {
             guard (point - frame.origin).length > 2 else { return }
             dragging = true
+            onPointerChange?()
             updateOpacity()
             hideControls()
         }
@@ -213,7 +243,6 @@ final class PinPanel: NSPanel {
             dragging = false
             fitToScreen()
         } else {
-            // Only an explicit click routes keyboard shortcuts to the pin.
             makeKey()
         }
         entered()
@@ -226,6 +255,8 @@ final class PinPanel: NSPanel {
         placement.opacity = min(1, max(0.15, placement.opacity + delta))
         updateOpacity()
     }
+
+    override func performClose(_ sender: Any?) { perform(.close) }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard isKeyWindow, event.modifierFlags.intersection([.command, .option, .control]) == .command

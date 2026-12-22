@@ -82,8 +82,10 @@ By default, Capture and Pin uses the macOS screenshot selector. Holding Control 
 
 - Press the capture shortcut once to show the image on all Spaces. Press it again before finishing the selection to limit the image to the current Space. A custom **Capture and Pin** shortcut follows the physical key when switching keyboard layouts.
 - Drag to move, pinch to zoom, or scroll over the image to adjust opacity. Dragging temporarily reduces opacity. Right-click for more options, including **Save PNG**, position locking and display across Spaces.
-- Double-click to close. To edit, hover and click the pencil, or click the image and press Return. Pin it again to return to its previous position. Sketto keeps the document and undo history while you switch views.
-- Click a pin to use `⌘C` to copy, `⌘S` to save a PNG or Esc to close. Copy and PNG export include annotations at full resolution, regardless of the pin’s size or opacity.
+- Right after **Capture and Pin**, press `⌘W` or Esc to close the image without clicking it. Esc continues through the most recent visible pins on this Space, skipping pins with **Click Through** enabled.
+- With **Use pin shortcuts** on, point at a pin and press `⌘W` to close just that image, even while typing in another app. Hovering keeps keyboard focus where it is. Away from pins, `⌘W` goes to the focused window as usual.
+- Use `⌘C` to copy the focused pin or `⌘S` to save it as a PNG. Both include annotations at full resolution, regardless of the pin’s size or opacity.
+- Double-click to close. To edit, hover and click the pencil, or press Return while the pin has focus. Pin it again to return to its previous position. Sketto keeps the document and undo history while you switch views.
 - **Click Through** lets you interact with the app underneath. Choose **Capture → Turn Off Click Through for All Pins** to regain control. The Capture menu also lets you show or hide all pins. You can assign a shortcut for this in Settings.
 
 Pins are temporary. Closing an unedited capture or quitting Sketto removes it. Save an editable document from the editor to keep annotations for later.
@@ -151,6 +153,8 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |
 | `make preview` | Generate the editable sample, editor screenshot, and animated demo in `.claude/tmp/preview/` using the editor’s own controls. |
 | `make check` | Run the tests, build the app, and verify its signature. |
+
+In either preview, choose **Capture → Pin Sample Image** to try the pin shortcuts with a bundled image. This works without screen recording permission.
 
 ## Add a language
 

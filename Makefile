@@ -49,7 +49,7 @@ ifeq ($(PREVIEW_PIN_SHORTCUTS),1)
 endif
 	codesign --force --sign - $(PREVIEW_APP)
 	codesign --verify --strict $(PREVIEW_APP)
-	open -n $(PREVIEW_APP)
+	open -n $(PREVIEW_APP) $(if $(PREVIEW_ARGS),--args $(PREVIEW_ARGS))
 
 dmg: app
 	sh Scripts/BuildDMG.sh

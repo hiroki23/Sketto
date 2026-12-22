@@ -217,12 +217,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch { showError(error, window: current?.window) }
     }
 
-    func openExample() {
+    func openExample(asPin: Bool = false) {
         do {
             guard let url = Bundle.sketto.url(forResource: "Shortcuts", withExtension: "skt") else {
                 throw SkettoError.message(String(localized: "The sample is missing. Open the built Sketto.app to try it.", bundle: .sketto))
             }
-            present(try Files.open(url), title: String(localized: "Keyboard Shortcuts (Sample)", bundle: .sketto))
+            let document = try Files.open(url)
+            if asPin {
+                // Exercise the same completion as a screenshot, without reading the screen.
+                let finish = pins.captureDestination(fromShortcut: false)
+                try finish?(document.page.rendered(), nil)
+                return
+            }
+            present(document, title: String(localized: "Keyboard Shortcuts (Sample)", bundle: .sketto))
             if isPreview, let editor = editors.last?.editor, let box = editor.marks.first(where: { $0.tool.isBox }) {
                 editor.selection = [box.id]
                 editor.update()
