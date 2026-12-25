@@ -31,6 +31,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     private let loginItem: any LoginItemService
     private let login = NSButton(checkboxWithTitle: String(localized: "Open in the menu bar at login", bundle: .sketto), target: nil, action: nil)
     private let dock = NSButton(checkboxWithTitle: String(localized: "Show in Dock only while editing", bundle: .sketto), target: nil, action: nil)
+    private let updates = NSButton(checkboxWithTitle: String(localized: "Tell me about new versions (checks GitHub once a day)", bundle: .sketto), target: nil, action: nil)
     private let approval = label(String(localized: "Allow in System Settings", bundle: .sketto), size: 11.5, color: .secondaryLabelColor, alignment: .right)
 
     init(hotkeys: Hotkeys, menuBarApp: AppDelegate? = nil,
@@ -38,7 +39,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         self.hotkeys = hotkeys
         self.menuBarApp = menuBarApp
         self.loginItem = loginItem
-        let shortcutsTop: CGFloat = menuBarApp == nil ? 0 : 105
+        let shortcutsTop: CGFloat = menuBarApp == nil ? 0 : 133
         let firstPin = hotkeys.actions.firstIndex(where: \.isPin)
         let rowHeight: CGFloat = 32
         let shortcutsBottom = shortcutsTop + 81 + CGFloat(hotkeys.actions.count + (firstPin == nil ? 0 : 1)) * rowHeight
@@ -61,6 +62,11 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             dock.target = self
             dock.action = #selector(toggleDock)
             root.put(dock, 25, 71, 446, 24)
+            updates.target = self
+            updates.action = #selector(toggleUpdates)
+            updates.state = menuBarApp?.updater.automatic == true ? .on : .off
+            updates.toolTip = String(localized: "Sketto asks GitHub for the latest version number. It sends no personal data.", bundle: .sketto)
+            root.put(updates, 25, 99, 446, 24)
             let divider = NSBox()
             divider.boxType = .separator
             root.put(divider, 24, shortcutsTop, 448, 1)
@@ -152,6 +158,8 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         UserDefaults.standard.set(dock.state == .off, forKey: "alwaysShowInDock")
         menuBarApp?.updateDock()
     }
+
+    @objc private func toggleUpdates() { menuBarApp?.updater.automatic = updates.state == .on }
 
     private func refresh() {
         enabled.state = hotkeys.disabled ? .off : .on

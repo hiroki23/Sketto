@@ -6,7 +6,10 @@ extension AppDelegate {
         let app = bar.sub("Sketto")
         app.standard(String(localized: "About Sketto", bundle: .sketto), "", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
         app.line()
+        updateItem = app.pick(String(localized: "Check for Updates…", bundle: .sketto)) { [weak self] in self?.updater.open() }
+        app.line()
         app.pick(String(localized: "Settings…", bundle: .sketto), ",") { [weak self] in self?.preferences() }
+        app.pick(String(localized: "Set Up Sketto…", bundle: .sketto)) { [weak self] in self?.showSetup() }
         let services = app.sub(String(localized: "Services", bundle: .sketto))
         NSApp.servicesMenu = services
         app.line()
@@ -191,6 +194,8 @@ extension AppDelegate {
         if isPreview {
             menu.pick(String(localized: "Open Sample Document", bundle: .sketto)) { [weak self] in self?.openExample() }
         }
+        menu.pick(updater.title) { [weak self] in self?.updater.open() }
+        menu.pick(String(localized: "Set Up Sketto…", bundle: .sketto)) { [weak self] in self?.showSetup() }
         menu.pick(String(localized: "Settings…", bundle: .sketto), ",") { [weak self] in self?.preferences() }
         menu.standard(String(localized: "Quit Sketto", bundle: .sketto), "q", #selector(NSApplication.terminate(_:)))
         return menu

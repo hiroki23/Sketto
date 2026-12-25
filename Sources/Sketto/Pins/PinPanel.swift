@@ -10,6 +10,7 @@ final class PinPanel: NSPanel {
     private let controls = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 192, height: 38),
                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     private var hideTask: Task<Void, Never>?
+    private var lifting: PinLift?
     private var dragOffset: CGPoint?
     private var dragging = false
     private var menuOpen = false
@@ -87,6 +88,7 @@ final class PinPanel: NSPanel {
     }
 
     private func applyPlacement() {
+        endLift()
         let behavior: NSWindow.CollectionBehavior = placement.allSpaces
             ? [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle] : [.fullScreenAuxiliary, .ignoresCycle]
         if collectionBehavior != behavior {
@@ -138,7 +140,28 @@ final class PinPanel: NSPanel {
         controls.orderOut(nil)
     }
 
+    /// Shows that a capture has become an image of its own. Pins that return from hiding don't repeat it.
+    func lift() {
+        endLift()
+        guard isVisible else { return }
+        let lift = PinLift(image, over: self)
+        lifting = lift
+        addChildWindow(lift, ordered: .above)
+        Task { [weak self, weak lift] in
+            try? await Task.sleep(for: .seconds(PinLift.duration))
+            if let self, let lift, self.lifting === lift { self.endLift() }
+        }
+    }
+
+    private func endLift() {
+        guard let lift = lifting else { return }
+        lifting = nil
+        removeChildWindow(lift)
+        lift.orderOut(nil)
+    }
+
     func hidePin() {
+        endLift()
         dragOffset = nil
         dragging = false
         updateOpacity()
@@ -180,8 +203,8 @@ final class PinPanel: NSPanel {
 
     private func showMenu() {
         let menu = NSMenu()
-        menu.pick(String(localized: "Edit", bundle: .sketto), icon: "pencil") { [weak self] in self?.perform(.edit) }
         menu.pick(String(localized: "Copy Image", bundle: .sketto), "c", icon: "doc.on.doc") { [weak self] in self?.perform(.copy) }
+        menu.pick(String(localized: "Edit", bundle: .sketto), icon: "pencil") { [weak self] in self?.perform(.edit) }
         menu.pick(String(localized: "Save PNG…", bundle: .sketto), "s", icon: "square.and.arrow.down") { [weak self] in self?.perform(.save) }
         menu.line()
         let canZoom = { [weak self] in self?.placement.locked == false }
@@ -228,6 +251,7 @@ final class PinPanel: NSPanel {
         if !dragging {
             guard (point - frame.origin).length > 2 else { return }
             dragging = true
+            endLift()
             onPointerChange?()
             updateOpacity()
             hideControls()

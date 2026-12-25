@@ -149,12 +149,13 @@ final class HeaderBar: BarView {
     let cropApply = ActionButton(String(localized: "Apply", bundle: .sketto))
     let resize = ActionButton(String(localized: "Resize…", bundle: .sketto), icon: "arrow.up.left.and.arrow.down.right")
     let cropSize = label("", size: 13, weight: .medium, alignment: .center)
+    let update = SetupButton(.notice)
     private var cropping = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         cropApply.bezelColor = NSColor.controlAccentColor
-        [open, paste, recent, snap, modes, pin, copy, save, share, cropCancel, cropApply, resize, cropSize].forEach { addSubview($0) }
+        [open, paste, recent, snap, modes, pin, copy, save, share, cropCancel, cropApply, resize, cropSize, update].forEach { addSubview($0) }
         setCrop(nil)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -162,7 +163,14 @@ final class HeaderBar: BarView {
         cropping = crop != nil
         [open, paste, recent, snap, modes, pin, copy, save, share].forEach { $0.isHidden = cropping }
         [cropCancel, cropApply, resize, cropSize].forEach { $0.isHidden = !cropping }
+        update.isHidden = cropping || update.toolTip == nil
         if let crop { cropSize.stringValue = crop.size.label + " px" }
+    }
+    func setUpdate(_ version: String?) {
+        update.toolTip = version.map { String(localized: "Sketto \($0) is available", bundle: .sketto) }
+        update.setAccessibilityLabel(update.toolTip ?? "")
+        update.isHidden = cropping || version == nil
+        needsLayout = true
     }
     override func layout() {
         super.layout()
@@ -175,6 +183,11 @@ final class HeaderBar: BarView {
         }
         snap.frame = CGRect(x: floor(w / 2) - 91, y: 8, width: 148, height: 33)
         modes.frame = CGRect(x: floor(w / 2) + 57, y: 8, width: 34, height: 33)
+        // Between Open Recent and Capture. In a narrow window only the arrow remains.
+        let room = floor(w / 2) - 91 - 137 - 12
+        update.title = "↑ " + String(localized: "New version available", bundle: .sketto)
+        if update.fittingWidth > room { update.title = "↑" }
+        update.frame = CGRect(x: 137, y: 11, width: max(28, update.fittingWidth), height: 27)
         cropSize.frame = CGRect(x: w / 2 - 92, y: 15, width: 184, height: 22)
         resize.frame = CGRect(x: 12, y: 8, width: 146, height: 34)
         cropCancel.frame = CGRect(x: w - 200, y: 8, width: 109, height: 34)

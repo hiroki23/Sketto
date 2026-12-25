@@ -399,3 +399,26 @@ import Testing
     #expect(!app.pins.hasPins)
     #expect(!app.hasOpenEditor)
 }
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowLiftsOnlyNewCaptures() async throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    defer { app.pins.removeAll() }
+    let finish = try #require(app.pins.captureDestination(fromShortcut: false))
+    finish(try sampleSheet().rendered(), CGRect(x: 300, y: 300, width: 200, height: 120))
+    let pin = try #require(app.pins.panels.first), frame = pin.frame
+    func lift() -> PinLift? { pin.childWindows?.compactMap { $0 as? PinLift }.first }
+    #expect(lift()?.ignoresMouseEvents == true)
+    #expect(pin.isKeyWindow)
+    // Starting another capture hides pins at once. They come back without the effect.
+    let restore = app.pins.hideForCapture()
+    #expect(lift() == nil)
+    restore()
+    #expect(lift() == nil)
+    pin.lift()
+    #expect(lift() != nil)
+    try await Task.sleep(for: .milliseconds(600))
+    #expect(lift() == nil)
+    #expect(pin.frame == frame)
+}

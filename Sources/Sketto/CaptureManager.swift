@@ -6,6 +6,7 @@ import ScreenCaptureKit
 final class CaptureManager {
     var onImage: ((CGImage) -> Void)?
     var onCountdown: ((Int?) -> Void)?
+    var onScreenAccessNeeded: (() -> Void)?
     private var task: Task<Void, Never>?
     var busy: Bool { task != nil }
     private var overlay: CaptureOverlay?
@@ -34,6 +35,11 @@ final class CaptureManager {
                picker: PinCapture? = nil,
                destination: ((CGImage, CGRect?) -> Void)? = nil) {
         guard task == nil else { NSSound.beep(); return }
+        // The system selector used for pins also needs this, but fails like a cancelled capture.
+        if mode != .camera && !CGPreflightScreenCaptureAccess() {
+            onScreenAccessNeeded?()
+            return
+        }
         let point = CaptureSource.cursor
         let wasActive = NSApp.isActive
         task = Task { [weak self] in
@@ -60,10 +66,6 @@ final class CaptureManager {
                     bounds = selection.bounds
                     if let region = selection.region { previous = region }
                 } else {
-                    guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-                        self.permissionAlert()
-                        return
-                    }
                     if delayedPointer {
                         try await self.countdown(seconds: 2)
                         (image, bounds) = try await self.capture(.pointer, at: CaptureSource.cursor)
@@ -84,7 +86,7 @@ final class CaptureManager {
                 if wasActive { NSApp.unhide(nil); NSApp.activate(ignoringOtherApps: true) }
                 if error is CancellationError { return }
                 if case SkettoError.cancelled = error { return }
-                if !CGPreflightScreenCaptureAccess() && mode != .camera { self.permissionAlert() }
+                if !CGPreflightScreenCaptureAccess() && mode != .camera { self.onScreenAccessNeeded?() }
                 else { showError(error, window: NSApp.mainWindow) }
             }
         }
@@ -164,19 +166,6 @@ final class CaptureManager {
             try await Task.sleep(nanoseconds: 1_000_000_000)
         }
         onCountdown?(nil)
-    }
-    private func permissionAlert() {
-        NSApp.unhide(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Allow Sketto to record your screen", bundle: .sketto)
-        alert.informativeText = String(localized: "Open System Settings, choose Privacy & Security, and allow screen recording for Sketto. Restart Sketto if prompted. You can still paste images and edit files without this permission.", bundle: .sketto)
-        alert.addButton(withTitle: String(localized: "Open System Settings", bundle: .sketto))
-        alert.addButton(withTitle: String(localized: "Close", bundle: .sketto))
-        if alert.runModal() == .alertFirstButtonReturn,
-           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-            NSWorkspace.shared.open(url)
-        }
     }
 }
 

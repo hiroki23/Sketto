@@ -60,6 +60,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         header.paste.perform = { [weak self] in self?.app.receive(.general) }
         header.snap.perform = { [weak self] in self?.app.capture(.region) }
         header.modes.perform = { [weak self] in self?.modeMenu() }
+        header.update.perform = { [weak self] in self?.app.updater.open() }
         header.pin.perform = { [weak self] in
             guard let self else { return }
             self.app.pins.pin(self)
@@ -85,6 +86,8 @@ final class EditorWindow: NSWindowController, NSWindowDelegate {
         pages.filter.target = self
         pages.filter.action = #selector(filterPages)
     }
+
+    func showUpdate(_ version: String?) { header.setUpdate(version) }
 
     func windowDidBecomeKey(_ notification: Notification) {
         app.pins.didShow(self)

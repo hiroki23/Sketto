@@ -2,9 +2,8 @@
 set -eu
 
 app=build/Sketto.app
-version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
-arch=$(lipo -archs "$app/Contents/MacOS/Sketto")
-output="build/Sketto-$version-$arch.dmg"
+# The download page links to this name in the latest release, so it never changes.
+output=build/Sketto.dmg
 stage=$(mktemp -d build/dmg.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
 
