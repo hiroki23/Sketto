@@ -6,45 +6,33 @@ Capture and annotate screenshots, images, and PDFs on your Mac. Add arrows, labe
 
 ## Install
 
-### Download for Apple silicon
+Sketto requires Apple silicon and macOS 14 or later.
 
-1. Download the `arm64.dmg` file from the [latest release](https://github.com/hiroki23/Sketto/releases/latest). It requires macOS 14 or later.
+1. Download Sketto from [hiroki23.github.io/Sketto](https://hiroki23.github.io/Sketto/), or take `Sketto.dmg` from the [latest release](https://github.com/hiroki23/Sketto/releases/latest).
 2. Open the disk image and drag **Sketto** to **Applications**. Eject the disk image.
-3. Open Sketto from Applications. To update, quit Sketto and replace the app with the new copy.
+3. Open Sketto from Applications and follow **Set Up Sketto** to allow screen recording.
 
-The download is ad hoc signed and has no Apple notarization. macOS may block the first launch. Check the source and compare the file’s SHA-256 with the release checksum. If you trust the download, see [Apple’s instructions for opening apps safely](https://support.apple.com/en-us/102445). On managed Macs, local policy may prevent installation.
+The download is signed with Sketto’s own certificate and has no Apple notarization. macOS may block the first launch. Check the source and compare the file’s SHA-256 with the release checksum. If you trust the download, see [Apple’s instructions for opening apps safely](https://support.apple.com/en-us/102445). On managed Macs, local policy may prevent installation.
 
-### Homebrew
+### Update
 
-On Apple silicon with macOS 14 or later, the [Homebrew cask](https://github.com/hiroki23/homebrew-tap/blob/main/Casks/sketto-app.rb) installs the same download in `/Applications` by default. The first-launch guidance above also applies to the cask.
+Choose **Sketto → Check for Updates…**. Sketto downloads the new version, checks that it comes from the same developer, and replaces itself when you restart it. Setup offers to tell you about new versions. It is checked at first, and nothing is looked up until you close setup with it checked. Sketto then asks GitHub for the latest version once a day, and shows a dot in the menu bar and a button in the editor when there is one. It downloads nothing until you choose **Update**. Change this anytime in **Settings**.
 
-```sh
-brew install --cask hiroki23/tap/sketto-app
-```
+Versions up to 0.2.1 can’t update themselves. Install the next version from the disk image once, then allow screen recording again. In System Settings, remove the old Sketto entry if the switch has no effect.
 
-Open **Sketto** in Finder or run `sketto`. Open a file with `sketto image.png` and check the version with `sketto --version`.
+### Move from Homebrew
 
-Quit Sketto before updating with `brew upgrade --cask hiroki23/tap/sketto-app` or removing it with `brew uninstall --cask hiroki23/tap/sketto-app`.
-
-### Build from source with Homebrew
-
-If you already use the [formula](https://github.com/hiroki23/homebrew-tap/blob/main/Formula/sketto.rb), you can keep using it. Choose one Homebrew method at a time because both install the `sketto` command. The formula requires Apple silicon, macOS 14 or later, and Xcode or Command Line Tools with Swift 6.
+Sketto is no longer on Homebrew. Quit Sketto and uninstall whichever you used before installing from the disk image. Your settings and documents stay in place.
 
 ```sh
-brew install --formula hiroki23/tap/sketto
+brew uninstall --formula sketto
 ```
-
-For a Finder shortcut that follows formula upgrades, run this once. If you already created a link in `~/Applications`, move that link to `/Applications` instead. Leave any existing app at the destination in place.
 
 ```sh
-if [ ! -e /Applications/Sketto.app ] && [ ! -L /Applications/Sketto.app ]; then
-  ln -s "$(brew --prefix sketto)/libexec/Sketto.app" /Applications/Sketto.app
-fi
+brew uninstall --cask sketto-app
 ```
 
-Quit Sketto and update with `brew upgrade --formula hiroki23/tap/sketto`. Once you have verified the new version with `sketto --version` and opened the app, run `brew cleanup hiroki23/tap/sketto` to remove any remaining old versions.
-
-To uninstall or switch to the cask, quit Sketto, remove the shortcut you created, and run `brew uninstall --formula hiroki23/tap/sketto`.
+If `/Applications/Sketto.app` is a link you made for the formula, move it to the Trash. The `sketto` command goes away too. Use `open -a Sketto file.png` to open a file from Terminal.
 
 ## Try it
 
@@ -127,9 +115,30 @@ Click a tool on the left or press its letter while the canvas has focus. The Too
 
 For multipage PDFs, navigate between pages, filter annotated pages, or delete pages. Image exports include the current page. PDF exports can include all pages or only annotated pages. Annotated pages are flattened. The optional summary counts annotations by page and type.
 
+## Use from scripts and AI agents
+
+The app includes commands that draw annotations and read documents without opening a window. They don’t capture the screen and need no permission.
+
+```sh
+/Applications/Sketto.app/Contents/MacOS/Sketto render screenshot.png --marks marks.json -o annotated.png
+```
+
+```json
+{"version": 1, "marks": [
+  {"type": "step", "at": [120, 80], "text": "Open Settings"},
+  {"type": "arrow", "from": [300, 200], "to": [420, 260]},
+  {"type": "blackout", "rect": [40, 300, 220, 32]}
+]}
+```
+
+- Coordinates are pixels from the upper-left corner. Run `inspect <file>` for page sizes and existing annotations as JSON.
+- Save as `.skt` to let someone adjust the result in Sketto. Because `.skt` keeps hidden pixels, blackout and pixelate need `--allow-recoverable` there.
+- Existing files are only replaced with `--force`. Errors name the field to fix. The exit status is 0 for success, 1 for a file problem and 2 for invalid input.
+- Run `help` for every annotation type and option.
+
 ## Privacy and limits
 
-- Sketto works locally without an account or cloud sync. Screen capture and camera use require permission. You can open files or paste images without granting either.
+- Sketto works locally without an account or cloud sync. It contacts GitHub only when you check for updates or have it tell you about new versions, which you choose during setup. Screen capture and camera use require permission. You can open files or paste images without granting either.
 - Clipboard import happens on request. Services use a separate pasteboard. Temporary files for dragging and sharing are normally removed after 30 minutes or when Sketto quits.
 - Images are limited to 32,768 pixels per side and 80 million pixels in total. Sketto reads the first frame of animated images. Password-protected PDFs are unsupported.
 
@@ -142,12 +151,16 @@ make app
 open build/Sketto.app
 ```
 
-The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a debug build.
+Local builds use ad hoc signing by default. Use `make app CONFIG=debug` for a debug build.
+
+macOS ties screen recording permission to the signature. Run `make preview-identity` once to create a self-signed certificate in your login keychain, so Preview keeps its permission between builds.
 
 | Command | Purpose |
 | --- | --- |
 | `make try-app` | Open the editable sample in Sketto Preview (Sample). It has its own name and preferences, and leaves login items, global shortcuts, Services, and file associations alone. Quit the preview before rebuilding. |
 | `make try-app PREVIEW_PIN_SHORTCUTS=1` | Open the resident preview with a blank editor, overlapping squares in the menu bar and a blue Dock icon with a yellow P badge. Enable **Use pin shortcuts** in Preview settings to try global pin shortcuts. The installed app keeps its regular shortcuts. To try login and launcher behavior, build in a stable location with `PREVIEW_APP="$HOME/Applications/SkettoPreview.app"`. Turn off login in Preview settings before removing it. |
+| `make try-update` | Open the resident preview with a newer local build waiting, then choose **Check for Updates…** to try a real update. Requires the preview certificate. |
+| `make release-dmg` | Build the signed disk image, update archive and `SHA256SUMS` for a release. Requires the release certificate. |
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |
@@ -155,6 +168,8 @@ The default release build uses ad hoc signing. Use `make app CONFIG=debug` for a
 | `make check` | Run the tests, build the app, and verify its signature. |
 
 In either preview, choose **Capture → Pin Sample Image** to try the pin shortcuts with a bundled image. This works without screen recording permission.
+
+The download page is in [Site](Site), in English and Japanese, with no build step. Open it with any local web server. Running the **Publish site** workflow puts it online, after checking that the latest release has the disk image it links to.
 
 ## Add a language
 

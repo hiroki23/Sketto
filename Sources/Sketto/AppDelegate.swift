@@ -10,9 +10,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lazy var hotkeys = Hotkeys(actions: previewPinShortcuts ? ShortcutAction.pinActions : ShortcutAction.allCases)
     lazy var pins = PinController(app: self)
     private var status: NSStatusItem?
+    private let statusDot = StatusDot(frame: CGRect(x: 0, y: 0, width: 7, height: 7))
+    var updateItem: NSMenuItem?
     private var editors: [EditorWindow] = []
     private var nextOrigin = CGPoint.zero
     private var settings: SettingsWindow?
+    var setup: SetupWindow?
+    private(set) lazy var updater = Updater(isPreview: isPreview)
     private var openedFiles = false
     let isPreview = ["io.github.hiroki23.Sketto.preview", "io.github.hiroki23.Sketto.preview.sample"]
         .contains(Bundle.main.bundleIdentifier ?? "")
@@ -66,8 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         captures.onImage = { [weak self] image in
             self?.present(Document(Sheet(paper: Paper(image))), title: Files.snapshotName())
         }
+        captures.onScreenAccessNeeded = { [weak self] in self?.showSetup() }
         captures.onCountdown = { [weak self] count in
             self?.status?.button?.title = count.map { " \($0)" } ?? ""
+            self?.showUpdateNotice()
         }
         hotkeys.perform = { [weak self] action in
             guard NSApp.modalWindow == nil else { return }
@@ -99,11 +105,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let isDefault = notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true
         applyPreviewIcon()
         if !isPreview { NSApp.servicesProvider = self }
+        UpdateRecovery.confirmLaunch()
+        updater.onChange = { [weak self] in self?.showUpdateNotice() }
+        updater.start()
+        showUpdateNotice()
+        let progress = SetupProgress(), allowed = CGPreflightScreenCaptureAccess()
+        if allowed { progress.recordAccess() }
+        // Continue after a restart however the app was opened, including with a file.
+        let restart = progress.takeRestart()
+        defer { if restart.resumes { showSetup(retrying: restart.tried && !allowed, justAllowed: allowed) } }
         guard !openedFiles, editors.isEmpty, Self.opensEditorOnLaunch(event: event, isDefault: isDefault) else { return }
         if usesMenuBar { showEditor() } else { openExample() }
+        if usesMenuBar && !restart.resumes && progress.opensOnLaunch(allowed: allowed) { showSetup() }
+    }
+
+    /// Announces a new version where people look anyway: a dot in the menu bar and a button in editors.
+    private func showUpdateNotice() {
+        let version = updater.notice
+        updateItem?.title = updater.title
+        editors.forEach { $0.showUpdate(version) }
+        guard let button = status?.button else { return }
+        let name = isPreview ? "Sketto Preview" : "Sketto"
+        let text = version.map { String(localized: "\(name): version \($0) is available", bundle: .sketto) } ?? name
+        button.toolTip = text
+        button.setAccessibilityLabel(text)
+        // A countdown needs the space and the attention.
+        statusDot.isHidden = version == nil || !button.title.isEmpty
+        if statusDot.superview == nil { button.addSubview(statusDot) }
+        statusDot.setFrameOrigin(CGPoint(x: button.bounds.midX + 4, y: button.isFlipped ? button.bounds.midY - 11 : button.bounds.midY + 4))
+    }
+
+    func showSetup(retrying: Bool = false, justAllowed: Bool = false) {
+        if setup == nil {
+            let window = SetupWindow(offersLogin: usesMenuBar, retrying: retrying, justAllowed: justAllowed, isPreview: isPreview,
+                                     asksAboutUpdates: updater.needsChoice)
+            window.onCapture = { [weak self] in self?.capture(.region) }
+            window.onRestart = { [weak self] in self?.updater.restart() }
+            window.onUpdatesChoice = { [weak self] in self?.updater.automatic = $0 }
+            setup = window
+        }
+        NSApp.unhide(nil)
+        setup?.present()
     }
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        // System Settings reopens a running copy this way after allowing capture. An editor would cover setup.
+        if setup?.returnToFront() == true { return false }
         // A settings window, a pin or a minimized editor can all count as visible.
         showEditor()
         return false
@@ -129,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hotkeys.stop()
         Delivery.removeStagedFiles()
         if let status { NSStatusBar.system.removeStatusItem(status) }
+        updater.finishQuitting()
     }
 
     func blank(_ size: CGSize = CGSize(width: 1000, height: 680), clear: Bool = false, welcome: Bool = true) {
@@ -159,6 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             editor.window?.center()
         }
         editors.append(editor)
+        editor.showUpdate(updater.notice)
         if !fresh { empty?.window?.close() }
         editor.focus()
         return editor
@@ -267,4 +316,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         return menu
     }
+}
+
+/// Sits on the menu bar icon and leaves clicks to it.
+private final class StatusDot: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        SetupArt.pink.color.setFill()
+        NSBezierPath(ovalIn: bounds).fill()
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

@@ -88,6 +88,7 @@ final class PinController {
             // editor forward. AppKit returns input to the other app when it closes.
             let panel = self?.show(doc, title: Files.snapshotName(), captureBounds: bounds, allSpaces: selection.allSpaces)
             panel?.makeKey()
+            panel?.lift()
         }
     }
 
