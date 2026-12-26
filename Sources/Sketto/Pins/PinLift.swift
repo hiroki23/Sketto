@@ -4,10 +4,9 @@ import AppKit
 /// It draws on top of the pin, which never moves, so clicks and side-by-side comparison work from the start.
 final class PinLift: NSPanel {
     static let duration = 0.22
-    private static let margin: CGFloat = 48
 
     init(_ image: CGImage, over pin: NSWindow) {
-        super.init(contentRect: pin.frame.insetBy(dx: -Self.margin, dy: -Self.margin),
+        super.init(contentRect: pin.frame.insetBy(dx: -PinGlow.margin, dy: -PinGlow.margin),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isOpaque = false
@@ -24,30 +23,44 @@ final class PinLift: NSPanel {
         contentView = view
         guard let root = view.layer else { return }
 
-        let body = root.bounds.insetBy(dx: Self.margin, dy: Self.margin)
-        let shadow = CALayer(), outside = CAShapeLayer(), path = CGMutablePath()
-        shadow.frame = root.bounds
-        shadow.shadowPath = CGPath(rect: body, transform: nil)
-        shadow.shadowRadius = min(16, max(6, min(body.width, body.height) / 6))
-        shadow.shadowOffset = CGSize(width: 0, height: -6)
-        shadow.shadowOpacity = 0
-        path.addRect(root.bounds)
-        path.addRect(body)
-        outside.path = path
-        outside.fillRule = .evenOdd
-        shadow.mask = outside
+        let body = root.bounds.insetBy(dx: PinGlow.margin, dy: PinGlow.margin)
+        // The screen around a new capture looks like the capture, whichever appearance the system uses.
+        let shadow = PinGlow.shadow(in: root.bounds, light: Self.isDark(image))
         root.addSublayer(shadow)
         animate(shadow, "shadowOpacity", [0, 0.5, 0])
 
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        // Brighten the edge of the pin for as long as it is lifted.
+        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let rest = still ? 0 : PinPanel.edgeOpacity
+        let edge = CALayer()
+        edge.frame = body
+        edge.borderWidth = 1
+        edge.borderColor = .white
+        edge.opacity = 0
+        root.addSublayer(edge)
+        animate(edge, "opacity", [rest, 0.9, rest])
+
+        guard !still else { return }
         let sheet = CALayer()
         sheet.frame = body
         sheet.contents = image
         sheet.opacity = 0
-        root.addSublayer(sheet)
+        root.insertSublayer(sheet, below: edge)
         animate(sheet, "opacity", [1, 1, 1])
         // Grow by the same few points at any size, so small images visibly move and large ones stay calm.
-        animate(sheet, "transform.scale", [1, 1 + 6 / max(body.width, body.height), 1])
+        for layer in [sheet, edge] { animate(layer, "transform.scale", [1, 1 + 6 / max(body.width, body.height), 1]) }
+    }
+
+    static func isDark(_ image: CGImage) -> Bool {
+        let side = 16
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        pixels.withUnsafeMutableBytes { bytes in
+            let context = CGContext(data: bytes.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.interpolationQuality = .medium
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        return pixels.reduce(0) { $0 + Int($1) } < 128 * pixels.count
     }
 
     private func animate(_ layer: CALayer, _ key: String, _ values: [CGFloat]) {

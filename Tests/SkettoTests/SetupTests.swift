@@ -147,7 +147,7 @@ private func scratchDefaults() throws -> (UserDefaults, () -> Void) {
 }
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
-@MainActor func reopeningTheAppKeepsSetupInFrontOfTheEditor() throws {
+@MainActor func captureOwnWindowReopeningKeepsSetupInFront() throws {
     let application = NSApplication.shared
     let (defaults, clean) = try scratchDefaults()
     defer { clean() }

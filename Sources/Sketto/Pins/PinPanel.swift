@@ -3,14 +3,21 @@ import AppKit
 // A floating image knows nothing about Sketto documents, tools or history.
 final class PinPanel: NSPanel {
     enum Action { case edit, copy, save, close }
+    /// macOS outlines the window in black, which disappears on a dark screen. A thin white line inside it
+    /// stays visible there and blends into light images. It is never part of the copied or saved image.
+    static let edgeOpacity: CGFloat = 0.45
+    private static let iconColor = NSColor(name: nil) { NSColor(white: $0.isDark ? 0.92 : 0.5, alpha: 1) }
+    private static let buttonSize = CGSize(width: 36, height: 34)
+    static let controlsSize = CGSize(width: buttonSize.width * 6 + 6, height: buttonSize.height + 8)
     let image: CGImage
     private(set) var placement: PinPlacement
     private let perform: (Action) -> Void
     var onPointerChange: (() -> Void)?
-    private let controls = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 192, height: 38),
+    private let controls = NSPanel(contentRect: PinPanel.controlsSize.rect,
                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     private var hideTask: Task<Void, Never>?
     private var lifting: PinLift?
+    private var glow: PinGlow?
     private var dragOffset: CGPoint?
     private var dragging = false
     private var menuOpen = false
@@ -72,8 +79,11 @@ final class PinPanel: NSPanel {
             let button = ActionButton("", icon: item.0, help: item.1, action: item.2)
             button.bezelStyle = .accessoryBarAction
             button.showsBorderOnlyWhileMouseInside = true
+            if let icon = symbol(item.0, 16, weight: .medium) {
+                button.image = icon.withSymbolConfiguration(icon.symbolConfiguration.applying(.init(paletteColors: [Self.iconColor])))
+            }
             if item.0 == "minus" || item.0 == "plus" { zoomButtons.append(button) }
-            bar.put(button, 3 + 31 * CGFloat(index), 4, 31, 30)
+            bar.put(button, 3 + Self.buttonSize.width * CGFloat(index), 4, Self.buttonSize.width, Self.buttonSize.height)
         }
     }
 
@@ -102,6 +112,30 @@ final class PinPanel: NSPanel {
         setFrame(placement.frame, display: true)
         if isVisible, wasInside != frame.contains(point) { pointerTargetChanged() }
         if controls.isVisible { positionControls() }
+        updateGlow()
+    }
+
+    override func orderFrontRegardless() {
+        super.orderFrontRegardless()
+        updateGlow()
+    }
+
+    override func orderOut(_ sender: Any?) {
+        super.orderOut(sender)
+        updateGlow()
+    }
+
+    /// Called when the pin appears or changes, and when the system switches between light and dark.
+    fileprivate func updateGlow() {
+        guard isVisible, effectiveAppearance.isDark else {
+            if let glow { removeChildWindow(glow); glow.close() }
+            glow = nil
+            return
+        }
+        if let glow { glow.fit(self); return }
+        let glow = PinGlow(around: self)
+        self.glow = glow
+        addChildWindow(glow, ordered: .below)
     }
 
     private func positionControls() {
@@ -184,6 +218,7 @@ final class PinPanel: NSPanel {
     private func updateOpacity() {
         let moving = UserDefaults.standard.object(forKey: "pinDragOpacity") as? Double ?? 0.7
         alphaValue = dragging ? min(placement.opacity, moving) : placement.opacity
+        glow?.alphaValue = alphaValue
     }
 
     func setClickThrough(_ enabled: Bool) {
@@ -318,10 +353,22 @@ private final class PinSurface: NSView {
             guard let context = NSGraphicsContext.current?.cgContext else { return }
             context.interpolationQuality = .high
             context.draw(panel.image, in: bounds)
+            context.setStrokeColor(CGColor(gray: 1, alpha: PinPanel.edgeOpacity))
+            context.stroke(bounds.insetBy(dx: 0.5, dy: 0.5), width: 1)
         } else {
-            NSColor.windowBackgroundColor.setFill()
+            // The usual window color is the same as most dark apps, so the toolbar needs a lighter one to stand out.
+            let dark = effectiveAppearance.isDark
+            (dark ? NSColor(white: 0.24, alpha: 1) : .windowBackgroundColor).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
+            guard dark else { return }
+            NSColor(white: 1, alpha: 0.22).setStroke()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 9.5, yRadius: 9.5).stroke()
         }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        if window === panel { panel?.updateGlow() }
     }
 
     override func updateTrackingAreas() {

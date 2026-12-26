@@ -6,7 +6,7 @@ import Testing
 // Rebuild the editable tutorial and README preview from the app's own controls.
 // No screen capture, clipboard access, or real user documents are involved.
 @MainActor
-private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
+func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
     view.layoutSubtreeIfNeeded()
     let bounds = view.bounds
     let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(bounds.width) * scale,
@@ -80,7 +80,7 @@ private func snapshot(of view: NSView, scale: Int = 2) throws -> CGImage {
     text(String(localized: "⌃⌥W   Capture a window", bundle: .sketto), y: 783, width: 5.5)
     text(String(localized: "⌃⌥V    Edit from clipboard", bundle: .sketto), y: 850, width: 5.5)
     text(String(localized: "Optional pin shortcuts", bundle: .sketto), y: 950, width: 5.8)
-    text(String(localized: "⌃⌥F    Capture and pin", bundle: .sketto), y: 1022, width: 5.5)
+    text(String(localized: "⇧⌘2    Capture and pin", bundle: .sketto), y: 1022, width: 5.5)
     text(String(localized: "⌃⌥P    Pin from clipboard", bundle: .sketto), y: 1089, width: 5.5)
     let document = Document(Sheet(paper: Paper(screen), marks: marks))
     let sample = directory.appendingPathComponent("Shortcuts.skt")

@@ -161,7 +161,7 @@ import Testing
     let hover = try #require(NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
         timestamp: 1, windowNumber: first.windowNumber, context: nil, eventNumber: 1, trackingNumber: 1, userData: nil))
     first.contentView?.mouseEntered(with: hover)
-    #expect(first.childWindows?.first?.isVisible == true && second.isKeyWindow)
+    #expect(first.childWindows?.first { !($0 is PinGlow) }?.isVisible == true && second.isKeyWindow)
     let close = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
         timestamp: 1, windowNumber: second.windowNumber, context: nil, characters: "w",
         charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 12))
@@ -335,7 +335,7 @@ import Testing
         modifierFlags: [], timestamp: 1, windowNumber: pin.windowNumber, context: nil, eventNumber: 1,
         trackingNumber: 1, userData: nil))
     pin.contentView?.mouseEntered(with: hover)
-    let toolbar = try #require(pin.childWindows?.first)
+    let toolbar = try #require(pin.childWindows?.first { !($0 is PinGlow) })
     let buttons = try #require(toolbar.contentView?.subviews.compactMap { $0 as? NSButton })
     #expect(toolbar.isVisible && toolbar.styleMask.contains(.nonactivatingPanel))
     #expect(buttons.count == 6)
@@ -421,4 +421,63 @@ import Testing
     try await Task.sleep(for: .milliseconds(600))
     #expect(lift() == nil)
     #expect(pin.frame == frame)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SKETTO_TEST_WINDOW"] == "1"))
+@MainActor func captureOwnWindowGlowFollowsPinsInDarkMode() throws {
+    _ = NSApplication.shared
+    let app = AppDelegate()
+    defer { app.pins.removeAll() }
+    app.openExample(asPin: true)
+    let pin = try #require(app.pins.panels.first)
+    func glows() -> [PinGlow] { NSApp.windows.compactMap { $0 as? PinGlow }.filter(\.isVisible) }
+    func fits() -> Bool {
+        glows().count == 1 && glows()[0].frame == pin.frame.insetBy(dx: -PinGlow.margin, dy: -PinGlow.margin)
+            && glows()[0].alphaValue == pin.alphaValue && glows()[0].collectionBehavior == pin.collectionBehavior
+    }
+    pin.appearance = NSAppearance(named: .aqua)
+    pin.fitToScreen()
+    #expect(glows().isEmpty)
+    // Switching the appearance updates pins that are already open.
+    pin.appearance = NSAppearance(named: .darkAqua)
+    pin.contentView?.viewDidChangeEffectiveAppearance()
+    #expect(fits())
+    #expect(glows().first?.ignoresMouseEvents == true && glows().first?.canBecomeKey == false)
+    #expect(PinPanel.at(CGPoint(x: pin.frame.minX - 10, y: pin.frame.midY)) !== pin)
+    pin.zoom(by: 0.8)
+    #expect(fits())
+    pin.setFrameOrigin(pin.frame.origin + CGPoint(x: 30, y: -20))
+    #expect(fits())
+    let restore = app.pins.hideForCapture()
+    #expect(glows().isEmpty) // Never part of the next capture.
+    restore()
+    #expect(fits())
+    pin.setClickThrough(true)
+    #expect(fits())
+    app.pins.toggleVisibility()
+    #expect(glows().isEmpty)
+    app.pins.toggleVisibility()
+    #expect(fits())
+    pin.appearance = NSAppearance(named: .aqua)
+    pin.contentView?.viewDidChangeEffectiveAppearance()
+    #expect(glows().isEmpty)
+    pin.appearance = NSAppearance(named: .darkAqua)
+    pin.fitToScreen()
+    #expect(fits())
+    app.pins.close(pin)
+    #expect(glows().isEmpty)
+}
+
+@Test @MainActor func liftShadowContrastsWithTheCapture() throws {
+    func solid(_ gray: CGFloat) throws -> CGImage {
+        let context = try #require(CGContext(data: nil, width: 300, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(gray: gray, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 300, height: 40))
+        return try #require(context.makeImage())
+    }
+    for (gray, dark) in [(0, true), (0.15, true), (0.8, false), (1, false)] {
+        let image = try solid(gray)
+        #expect(PinLift.isDark(image) == dark)
+    }
 }
