@@ -116,10 +116,10 @@ test:
 	swift test
 
 test-window:
-	SKETTO_TEST_WINDOW=1 swift test --filter captureOwnWindow
+	SKETTO_TEST_WINDOW=1 swift test --no-parallel --filter captureOwnWindow
 
 preview:
-	SKETTO_PREVIEW_LANGUAGE=$(PREVIEW_LANGUAGE) SKETTO_EXPORT_PREVIEW=1 swift test --filter buildTutorial
+	SKETTO_PREVIEW_LANGUAGE=$(PREVIEW_LANGUAGE) SKETTO_EXPORT_PREVIEW=1 swift test --filter 'buildTutorial|buildStory'
 
 check: test app
 

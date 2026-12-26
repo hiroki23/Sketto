@@ -23,7 +23,7 @@ enum ShortcutAction: UInt32, CaseIterable {
         case .region: return Shortcut(kVK_ANSI_S, "S")
         case .pointer: return Shortcut(kVK_ANSI_W, "W")
         case .clipboard: return Shortcut(kVK_ANSI_V, "V")
-        case .pinArea: return Shortcut(kVK_ANSI_F, "F")
+        case .pinArea: return Shortcut(kVK_ANSI_2, "2", [.command, .shift])
         case .pinClipboard: return Shortcut(kVK_ANSI_P, "P")
         default: return nil
         }

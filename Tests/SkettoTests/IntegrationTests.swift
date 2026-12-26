@@ -133,14 +133,14 @@ import Testing
     let current = KeyboardLayout.current()
     let codes = ShortcutAction.allCases.compactMap(\.standard).map { current.code(for: $0) }
     #expect(Set(codes).count == 5)
-    #expect(ShortcutAction.pinArea.standard?.label == "⌃⌥F")
+    #expect(ShortcutAction.pinArea.standard?.label == "⇧⌘2")
     #expect(ShortcutAction.pinClipboard.standard?.label == "⌃⌥P")
 }
 
 @Test @MainActor func pinPreviewLeavesEditorShortcutsAlone() {
     let pins = Hotkeys(actions: ShortcutAction.pinActions)
     #expect(pins.actions == [.pinArea, .pinClipboard, .togglePins])
-    #expect(pins.actions.compactMap(\.standard).map(\.label) == ["⌃⌥F", "⌃⌥P"])
+    #expect(pins.actions.compactMap(\.standard).map(\.label) == ["⇧⌘2", "⌃⌥P"])
     for action in [ShortcutAction.region, .pointer, .clipboard, .repeatRegion, .display] {
         #expect(pins.shortcut(action) == nil)
     }

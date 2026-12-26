@@ -2,7 +2,7 @@
 
 Capture and annotate screenshots, images, and PDFs on your Mac. Add arrows, labels, or numbered steps, then drag the result into another app.
 
-![Sketto adding numbered steps, arrows, and a rounded rectangle to a screenshot](Docs/Demo.gif)
+![Sketto cutting out part of a quote, floating it, adding numbers and arrows, then dropping the image into a chat](Docs/Demo.gif)
 
 ## Install
 
@@ -64,7 +64,7 @@ Window capture includes visible window controls. To capture just the image, copy
 
 Choose **Capture → Capture and Pin** to keep a screenshot in view while you work. Drag across any part of the screen, including the Dock. Press Space to pick a window or Esc to cancel. Sketto hides your pins during selection and restores them afterward. To pin the current editor page, click the pin beside Copy Image or press `⌥⌘P`.
 
-Global pin shortcuts are off by default. Enable **Settings → Use pin shortcuts** to capture and pin with `⌃⌥F`, pin a copied image with `⌃⌥P`, or assign a key to show and hide all pins. Turning this option off releases those keys and remembers your assignments. The Capture menu and regular screenshot shortcuts remain available.
+Global pin shortcuts are off by default. Enable **Settings → Use pin shortcuts** to capture and pin with `⇧⌘2`, pin a copied image with `⌃⌥P`, or assign a key to show and hide all pins. Turning this option off releases those keys and remembers your assignments. The Capture menu and regular screenshot shortcuts remain available.
 
 By default, Capture and Pin uses the macOS screenshot selector. Holding Control when you finish sends the screenshot to the clipboard. If you enable **Include the pointer in screenshots**, Sketto uses its own selector to capture the pointer.
 
@@ -164,7 +164,7 @@ macOS ties screen recording permission to the signature. Run `make preview-ident
 | `make dmg` | Build and verify a disk image with a link to Applications. |
 | `make test` | Run drawing, interaction, file, shortcut, and localization tests. |
 | `make test-window` | Capture only the test process’s own window in a graphical session on macOS 14.4 or later. |
-| `make preview` | Generate the editable sample, editor screenshot, and animated demo in `.claude/tmp/preview/` using the editor’s own controls. |
+| `make preview` | Generate the editable sample, editor screenshot, and two animations in `.claude/tmp/preview/` using the editor’s own controls. `Story.gif` is the README demo, and `Demo.gif` shows drawing alone. |
 | `make check` | Run the tests, build the app, and verify its signature. |
 
 In either preview, choose **Capture → Pin Sample Image** to try the pin shortcuts with a bundled image. This works without screen recording permission.
