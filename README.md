@@ -18,14 +18,14 @@ The download is signed with Sketto’s own certificate and has no Apple notariza
 
 Choose **Sketto → Check for Updates…**. Sketto downloads the new version, checks that it comes from the same developer, and replaces itself when you restart it. Setup offers to tell you about new versions. It is checked at first, and nothing is looked up until you close setup with it checked. Sketto then asks GitHub for the latest version once a day, and shows a dot in the menu bar and a button in the editor when there is one. It downloads nothing until you choose **Update**. Change this anytime in **Settings**.
 
-Versions up to 0.2.1 can’t update themselves. Install the next version from the disk image once, then allow screen recording again. In System Settings, remove the old Sketto entry if the switch has no effect.
+Versions up to 0.2.1 can’t update themselves. Install the next version from the disk image once, then allow screen recording again. In System Settings, remove the old Sketto entry if the switch has no effect. If Sketto can’t be set to open at login, select it in **General → Login Items & Extensions**, click **–** and try again.
 
 ### Move from Homebrew
 
-Sketto is no longer on Homebrew. Quit Sketto and uninstall whichever you used before installing from the disk image. Your settings and documents stay in place.
+Sketto is no longer on Homebrew. Quit Sketto and uninstall whichever you used before installing from the disk image. Your settings and documents stay in place. `--force` also removes older versions that Homebrew kept.
 
 ```sh
-brew uninstall --formula sketto
+brew uninstall --formula --force sketto
 ```
 
 ```sh

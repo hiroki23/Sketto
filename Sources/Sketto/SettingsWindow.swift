@@ -15,6 +15,21 @@ extension SMAppService: LoginItemService {
     func showLoginItems() { Self.openSystemSettingsLoginItems() }
 }
 
+/// macOS keeps one login item per app and refuses a copy signed differently, as versions up to
+/// 0.2.1 were. Its error only says "Operation not permitted", so explain what clears it.
+@MainActor
+func showLoginProblem(_ item: any LoginItemService, window: NSWindow?) {
+    let alert = NSAlert()
+    alert.messageText = String(localized: "Sketto couldn’t be set to open at login", bundle: .sketto)
+    alert.informativeText = String(localized: "An older version may still be in the list. In Login Items, select Sketto and click –. Then turn this on again.", bundle: .sketto)
+    alert.alertStyle = .warning
+    alert.addButton(withTitle: String(localized: "Open Login Items", bundle: .sketto))
+    alert.addButton(withTitle: String(localized: "Cancel", bundle: .sketto))
+    let answer: (NSApplication.ModalResponse) -> Void = { if $0 == .alertFirstButtonReturn { item.showLoginItems() } }
+    if let window, window.attachedSheet == nil { alert.beginSheetModal(for: window, completionHandler: answer) }
+    else { answer(alert.runModal()) }
+}
+
 @MainActor
 final class SettingsWindow: NSWindowController, NSWindowDelegate {
     private let hotkeys: Hotkeys
@@ -149,7 +164,8 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             if enable && status != .requiresApproval && status != .enabled { try loginItem.register() }
             if !enable && status == .enabled { try loginItem.unregister() }
         } catch {
-            guard enable && loginItem.status == .requiresApproval else { showError(error, window: window); return }
+            guard enable else { showError(error, window: window); return }
+            guard loginItem.status == .requiresApproval else { showLoginProblem(loginItem, window: window); return }
         }
         if enable && loginItem.status == .requiresApproval { loginItem.showLoginItems() }
     }

@@ -239,6 +239,9 @@
 "Pin Settings" = "Pin Settings";
 "Startup and Dock" = "Startup and Dock";
 "Show in Dock only while editing" = "Show in Dock only while editing";
+"Sketto couldn’t be set to open at login" = "Sketto couldn’t be set to open at login";
+"An older version may still be in the list. In Login Items, select Sketto and click –. Then turn this on again." = "An older version may still be in the list. In Login Items, select Sketto and click –. Then turn this on again.";
+"Open Login Items" = "Open Login Items";
 "Open in the menu bar at login" = "Open in the menu bar at login";
 "Allow in System Settings" = "Allow in System Settings";
 "All Spaces" = "All Spaces";

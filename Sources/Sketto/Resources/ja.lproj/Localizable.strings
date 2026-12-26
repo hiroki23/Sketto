@@ -239,6 +239,9 @@
 "Pin Settings" = "ピン留めの設定";
 "Startup and Dock" = "起動とDock";
 "Show in Dock only while editing" = "編集ウインドウがあるときだけDockに表示";
+"Sketto couldn’t be set to open at login" = "ログイン時に開く設定にできませんでした";
+"An older version may still be in the list. In Login Items, select Sketto and click –. Then turn this on again." = "前の版のSkettoが残っている可能性があります。「ログイン項目」でSkettoを選んで「–」を押し、もう一度オンにしてください。";
+"Open Login Items" = "ログイン項目を開く";
 "Open in the menu bar at login" = "ログイン時にメニューバーで起動";
 "Allow in System Settings" = "システム設定で許可が必要です";
 "All Spaces" = "すべてのデスクトップ";
