@@ -260,7 +260,7 @@
 "Quality" = "品質";
 "Question" = "質問";
 "Quick capture" = "よく使う操作";
-"Quit Sketto" = "Skettoを終了";
+"Quit %@" = "%@を終了";
 "Rectangle" = "長方形";
 "Red" = "赤";
 "Redo" = "やり直す";
