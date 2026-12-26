@@ -17,7 +17,7 @@ extension AppDelegate {
         app.standard(String(localized: "Hide Others", bundle: .sketto), "h", #selector(NSApplication.hideOtherApplications(_:)), [.command, .option])
         app.standard(String(localized: "Show All", bundle: .sketto), "", #selector(NSApplication.unhideAllApplications(_:)))
         app.line()
-        app.standard(String(localized: "Quit Sketto", bundle: .sketto), "q", #selector(NSApplication.terminate(_:)))
+        app.standard(String(localized: "Quit \(appName)", bundle: .sketto), "q", #selector(NSApplication.terminate(_:)))
         let shifted: NSEvent.ModifierFlags = [.command, .shift]
         let option: NSEvent.ModifierFlags = [.command, .option]
         let file = bar.sub(String(localized: "File", bundle: .sketto))
@@ -197,7 +197,7 @@ extension AppDelegate {
         menu.pick(updater.title) { [weak self] in self?.updater.open() }
         menu.pick(String(localized: "Set Up Sketto…", bundle: .sketto)) { [weak self] in self?.showSetup() }
         menu.pick(String(localized: "Settings…", bundle: .sketto), ",") { [weak self] in self?.preferences() }
-        menu.standard(String(localized: "Quit Sketto", bundle: .sketto), "q", #selector(NSApplication.terminate(_:)))
+        menu.standard(String(localized: "Quit \(appName)", bundle: .sketto), "q", #selector(NSApplication.terminate(_:)))
         return menu
     }
 

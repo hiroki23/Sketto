@@ -9,6 +9,20 @@ func symbol(_ name: String, _ size: CGFloat, weight: NSFont.Weight = .regular) -
     return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
 }
 
+/// The menu bar icon with a P inside, so Preview can run next to the installed app.
+func previewSymbol() -> NSImage? {
+    guard let frame = symbol("viewfinder", 16, weight: .semibold) else { return nil }
+    let letter = NSAttributedString(string: "P", attributes: [.font: NSFont.systemFont(ofSize: 10, weight: .heavy)])
+    let image = NSImage(size: frame.size, flipped: false) { area in
+        frame.draw(in: area)
+        let size = letter.size()
+        letter.draw(at: CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2))
+        return true
+    }
+    image.isTemplate = true
+    return image
+}
+
 @MainActor
 func label(_ text: String, size: CGFloat = 12, weight: NSFont.Weight = .regular,
            color: NSColor = .labelColor, alignment: NSTextAlignment = .left) -> NSTextField {

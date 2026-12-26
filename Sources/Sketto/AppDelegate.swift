@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var openedFiles = false
     let isPreview = ["io.github.hiroki23.Sketto.preview", "io.github.hiroki23.Sketto.preview.sample"]
         .contains(Bundle.main.bundleIdentifier ?? "")
+    var appName: String { isPreview ? "Sketto Preview" : "Sketto" }
     var usesMenuBar: Bool { !isPreview || previewPinShortcuts }
     var initialPolicy: NSApplication.ActivationPolicy {
         usesMenuBar && !UserDefaults.standard.bool(forKey: "alwaysShowInDock") ? .accessory : .regular
@@ -58,10 +59,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = makeMainMenu()
         if usesMenuBar {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            item.button?.image = symbol(isPreview ? "square.on.square" : "viewfinder", 16, weight: .semibold)
-            let name = isPreview ? "Sketto Preview" : "Sketto"
-            item.button?.toolTip = name
-            item.button?.setAccessibilityLabel(name)
+            item.button?.image = isPreview ? previewSymbol() : symbol("viewfinder", 16, weight: .semibold)
+            item.button?.toolTip = appName
+            item.button?.setAccessibilityLabel(appName)
             let menu = NSMenu(title: "Sketto")
             menu.delegate = self
             item.menu = menu
@@ -125,8 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateItem?.title = updater.title
         editors.forEach { $0.showUpdate(version) }
         guard let button = status?.button else { return }
-        let name = isPreview ? "Sketto Preview" : "Sketto"
-        let text = version.map { String(localized: "\(name): version \($0) is available", bundle: .sketto) } ?? name
+        let text = version.map { String(localized: "\(appName): version \($0) is available", bundle: .sketto) } ?? appName
         button.toolTip = text
         button.setAccessibilityLabel(text)
         // A countdown needs the space and the attention.
