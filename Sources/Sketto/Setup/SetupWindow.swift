@@ -313,7 +313,7 @@ final class SetupWindow: NSWindowController, NSWindowDelegate {
             do {
                 if login.status == .requiresApproval { login.showLoginItems() } else { try login.register() }
             } catch {
-                if login.status == .requiresApproval { login.showLoginItems() } else { showError(error, window: window) }
+                if login.status == .requiresApproval { login.showLoginItems() } else { showLoginProblem(login, window: window) }
             }
             refresh()
         }
