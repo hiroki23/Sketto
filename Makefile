@@ -30,6 +30,7 @@ app: $(APP_ICON)
 	swift build $(SWIFT_BUILD_FLAGS) --product Sketto
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cp "$$(swift build $(SWIFT_BUILD_FLAGS) --show-bin-path)/Sketto" $(APP)/Contents/MacOS/Sketto
+	strip -S $(APP)/Contents/MacOS/Sketto # Debug information names folders on the build Mac.
 	cp Resources/Info.plist $(APP)/Contents/Info.plist
 	cp $(APP_ICON) $(APP)/Contents/Resources/$(APP_ICON_NAME).icns
 	plutil -replace CFBundleIconFile -string "$(APP_ICON_NAME)" $(APP)/Contents/Info.plist
